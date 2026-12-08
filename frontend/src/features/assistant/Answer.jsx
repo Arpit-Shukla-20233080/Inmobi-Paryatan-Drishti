@@ -1,4 +1,5 @@
 import {ToolTimeline} from "./ToolTimeline";
+import {VoiceReply} from "./Voice";
 import {Link} from "react-router";
 import {AlertCircle,CheckCircle2,Compass,FileText} from "lucide-react";
 import {Button,StatusBadge,formatMoney,formatPercent} from "../../components/ui";
@@ -101,6 +102,7 @@ export function Answer({turn,current,onRetry,retryAllowed,previousScope}) {
       {historical?"Earlier review snapshot":prior?"Earlier data revision":"Earlier conversation context"} · Ask again for current evidence.</p>}
     {envelope.meta?.retrieval&&envelope.meta.retrieval!=="CURRENT"&&<StatusBadge label={"Retrieval "+readable(envelope.meta.retrieval)}/>}
     {text&&<p className="assistant-answer-text">{text}</p>}
+    {text&&<VoiceReply text={answer.answer_text} language={answer.rendered_language||"en"}/>}
     <FinancialFigures claims={claims}/>
     {answer.clarification_question&&answer.clarification_question!==text&&
       <p className="assistant-answer-text">{answer.clarification_question}</p>}

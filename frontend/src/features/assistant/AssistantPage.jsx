@@ -1,4 +1,6 @@
 import {Firewall} from "./Firewall";
+import {VoiceInput} from "./Voice";
+import {useReview} from "../../context";
 import {useEffect,useRef,useState} from "react";
 import {Link} from "react-router";
 import {useQueryClient} from "@tanstack/react-query";
@@ -99,6 +101,7 @@ function Pending({start,onCancel}) {
 }
 
 function Composer({session,scope,disabled}) {
+  const language = useReview()?.language || "en";
   const field=useRef(null), form=useRef(null);
   const suggestions=questionsFor(scope);
   function fill(question) {session.setDraft(question);field.current?.focus();}
@@ -109,6 +112,7 @@ function Composer({session,scope,disabled}) {
     </details>
     <form ref={form} onSubmit={event=>{event.preventDefault();if(!disabled)void session.submit(session.draft,scope);}}>
       <label htmlFor="assistant-question">Ask about {scope.milestone||scope.project||"the portfolio"}</label>
+      {!disabled && <VoiceInput key={language+session.segment} language={language} draft={session.draft} setDraft={session.setDraft} limit={QUESTION_LIMIT}/>}
       <div className="assistant-input-row">
         <textarea id="assistant-question" ref={field} value={session.draft} maxLength={QUESTION_LIMIT} rows="2"
           placeholder="Enter a monitoring question" onChange={event=>session.setDraft(event.target.value)}

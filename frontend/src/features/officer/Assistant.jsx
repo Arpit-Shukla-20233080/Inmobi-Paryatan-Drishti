@@ -3,6 +3,8 @@ import { useLocation, useSearchParams } from "react-router";
 import { Card } from "../../components/ui";
 import { Go, Sources, useOfficer, useGo, useRecord } from "./shared";
 import { GenerateReport } from "./ReportAction";
+import { VoiceInput, VoiceReply } from "../assistant/Voice";
+import { languages } from "../../lib/workspaceLanguage";
 
 export function AssistantPage() {
   const [params] = useSearchParams();
@@ -26,14 +28,15 @@ function Conversation({thread,context,full}) {
   const saved = conversations.threads.get(thread);
   const [turns, setTurns] = useState(saved?.turns || []);
   const [draft, setDraft] = useState(saved?.draft || "");
+  const [language, setLanguage] = useState(saved?.language || user.language || "en");
   const [editing, setEditing] = useState(false);
   const active = useRef(null);
   const go = useGo(), location=useLocation();
   const projects = useRecord("projects",{enabled:editing});
   useEffect(() => {
     conversations.last=context;
-    conversations.threads.set(thread,{turns,draft});
-  }, [conversations, context, thread, turns, draft]);
+    conversations.threads.set(thread,{turns,draft,language});
+  }, [conversations, context, thread, turns, draft, language]);
   useEffect(() => () => {
     active.current?.abort();
     const value=conversations.threads.get(thread);
@@ -48,9 +51,9 @@ function Conversation({thread,context,full}) {
     const id=retry?.id||crypto.randomUUID();
     const previous=retry?.previous||turns.findLast(t=>t.answer)?.answer.topic;
     if(retry) update(id,{pending:true,error:null,answer:null});
-    else { setTurns(items=>[...items,{id,question,previous,pending:true}]); setDraft(""); }
+    else { setTurns(items=>[...items,{id,question,previous,language,pending:true}]); setDraft(""); }
     try {
-      const answer=await call("assistant",{body:{...context,language:user.language,conversation:true,
+      const answer=await call("assistant",{body:{...context,language:retry?.language||language,conversation:true,
         question,previous_topic:previous},signal:controller.signal});
       if(!controller.signal.aborted) update(id,{answer,pending:false});
     } catch(e) {
@@ -82,6 +85,7 @@ function Conversation({thread,context,full}) {
       {t.error&&<p role="alert">{t.error} <button disabled={busy} onClick={()=>ask(t.question,t)}>Retry question</button></p>}
       {t.answer&&<section aria-label="Assistant answer">
         <p>{t.answer.message}</p>{t.answer.notes?.map(n=><p key={n}>{n}</p>)}
+        <VoiceReply text={t.answer.message} language={t.answer.rendered_language || "en"} call={call}/>
         <small>{t.answer.inference?.method==="local_intent"?"Interpreted by "+t.answer.inference.model:
           "Verified record lookup"}{t.answer.inference?.error_code && " · Local model unavailable ("+t.answer.inference.error_code+")"}</small>
         {t.answer.inference?.method==="local_intent" && <details><summary>Model request details</summary>
@@ -95,6 +99,10 @@ function Conversation({thread,context,full}) {
       </section>}
     </article>)}</div>
     <form onSubmit={e=>{e.preventDefault();ask(draft);}}>
+      <label>Conversation language<select value={language} disabled={busy} onChange={e=>setLanguage(e.target.value)}>
+        {Object.entries(languages).map(([code,name])=><option key={code} value={code}>{name}</option>)}
+      </select></label>
+      {!busy && <VoiceInput key={language} language={language} draft={draft} setDraft={setDraft} limit={900} call={call}/>}
       <label>Assistant question<textarea rows="2" maxLength={900} value={draft}
         onChange={e=>setDraft(e.target.value)} placeholder="Ask about the finding, spending or next action"/></label>
       <button className="op-primary" disabled={busy||!draft.trim()}>Send question</button>

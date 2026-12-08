@@ -1,5 +1,9 @@
 # Implementation status
 
+## Assistant voice prototype
+
+The dashboard, copilot and officer conversation support microphone dictation with transcript review and optional answer playback. Local models generated and transcribed one synthetic spending question in each language. English matched the input. Hindi changed खर्च to खर्स, and Awadhi changed कितना to पितना and खरच to खरज. Chrome separately captured a synthetic microphone clip and inserted a mocked transcript into an editable draft. Human speech accuracy and field latency still need measurement in each language. [Setup and usage](ASSISTANT_UI.md#local-voice)
+
 ## Dashboard report selection and preview
 
 The integrated Reports screen exposes state, district and city audit creation. Chrome created and previewed drafts covering 100 UP projects, two Chitrakoot district projects and one Chitrakoot Dham Karwi city project on 24 November 2026. The public draft preview also passed zoom, resize, close and reopen checks. [Reports workflow](REPORTS_UI.md)

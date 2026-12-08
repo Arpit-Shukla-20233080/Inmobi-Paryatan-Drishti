@@ -30,10 +30,15 @@ export const operatorJob = (path,token,date,body,signal) => request({baseURL:off
   url:"/"+path,method:body?"POST":"GET",params:{review_date:date},data:body,signal,
   headers:{"X-Operator-Token":token},timeout:60000});
 export const officerHealth = signal => request({baseURL:officerBase,url:"/health/ready",signal},false);
-export function scopedOperation(path,token,{body,params,signal,pdf=false}={}) {
+export function scopedOperation(path,token,{body,params,signal,pdf=false,audio=false}={}) {
   return request({baseURL:officerBase,url:"/officer/"+path,method:body===undefined?"GET":"POST",data:body,params,signal,
-    headers:{Authorization:"Bearer "+token},timeout:path==="assistant"?195000:120000,
-    responseType:pdf?"blob":"json"},false);
+    headers:{Authorization:"Bearer "+token,...(body instanceof Blob?{"Content-Type":body.type}:{})},timeout:path==="assistant"?195000:120000,
+    responseType:pdf||audio?"blob":"json"},false);
+}
+export function assistantVoice(path,{body,signal,audio=false}) {
+  return request({url:"/assistant/"+path,method:"POST",data:body,signal,
+    headers:body instanceof Blob?{"Content-Type":body.type}:undefined,
+    timeout:120000,responseType:audio?"blob":"json"},false);
 }
 export const writeReport = (url,data,token) => request({url,method:"POST",data,
   headers:token?{"X-Operator-Token":token}:undefined});

@@ -53,7 +53,7 @@ export default defineConfig(({ mode }) => {
     "Content-Security-Policy":"frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
   };
   const previewPolicy = headers["Content-Security-Policy"] +
-    "; default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:;" +
+    "; default-src 'self'; media-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:;" +
     " style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob: data:; connect-src 'self' " + [apiUrl.origin,workspaceOrigin].filter(Boolean).join(" ");
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("FRONTEND_PORT must be a valid port");

@@ -85,7 +85,7 @@ def explicit_topic(question):
         ("precedent", r"happened before|seen.*before|precedent|similar|past case|previous case|पहले भी"),
         ("authority", r"authori[sz]|approv(?:e that|al path)|report to|who|whose|escalat|handoff|कौन"),
         ("steps", r"first|precaution|next step|what should|verify next|पहले क्या"),
-        ("finance", r"spen[dt]|expenditure|financ|budget|funds?|utili[sz]|overrun|rupees|खर्च|व्यय"),
+        ("finance", r"spen[dt]|expenditure|financ|budget|funds?|utili[sz]|overrun|rupees|खर्च|खरच|व्यय|बजट|पइसा|पैसा"),
         ("impact", r"impact|deadline|why.*(?:now|urgent)|when|delay|handover"),
         ("sources", r"source|evidence|inspection|citation|proof"),
         ("finding", r"wrong|happen|cause|problem|issue|explain|what.*risk"),
@@ -143,6 +143,7 @@ def answer(session, actor, read, body, places, case, events, topic, inference):
     event, inputs, sources, links, milestone, observations, latest = evidence_context(
         session, read, body, places, case, events)
     notes = []
+    rendered_language = "en"
     overview = None
     if topic == "finance" or not case:
         overview = audit(session, actor, read, body.level, body.key, detail=topic == "finance")
@@ -157,6 +158,17 @@ def answer(session, actor, read, body, places, case, events, topic, inference):
                    f"Approved {amount('approved_rupees')}, expenditure {amount('spent_rupees')}, remaining "
                    f"{amount('remaining_rupees')}. Utilization needs comparable approved and spent amounts.")
         notes.append(f"Register overrun: {amount('overrun_rupees')}. Coverage: {totals['totals_scope']}.")
+        if body.language in {"hi", "awa"}:
+            rendered_language = body.language
+            approved, spent, remaining = (amount(k) for k in ("approved_rupees", "spent_rupees", "remaining_rupees"))
+            missing = "अनुपलब्ध" if body.language == "hi" else "नाहीं मिला"
+            approved, spent, remaining = [missing if value == "unavailable" else value for value in (approved, spent, remaining)]
+            message = (f"{body.key} में स्वीकृत राशि {approved}, खर्च {spent} और शेष राशि {remaining} है।"
+                       if body.language == "hi" else f"{body.key} मा मंजूर रकम {approved}, खरचा {spent} अउर बाकी रकम {remaining} बा।")
+            if totals.get("utilization_pct") is not None:
+                message += f" उपयोग {totals['utilization_pct']}%।"
+            else:
+                message += " उपयोग प्रतिशत उपलब्ध नहीं है।" if body.language == "hi" else " उपयोग क प्रतिशत नाहीं मिला।"
         refs = [r["evidence_id"] for f in overview["finances"] for r in f["citations"]]
         # Every input to released totals must belong to the investigation.
         finance_sources = source_rows(session, refs, places, day)
@@ -172,6 +184,11 @@ def answer(session, actor, read, body, places, case, events, topic, inference):
             cases = set(session.scalars(select(Case.id).filter_by(milestone_id=milestone.id)))
             decisions = [d for d in decisions if d["case_id"] in cases]
         message = f"{len(decisions)} open decisions in {milestone.external_id if milestone else body.key} on {day}."
+        if body.language in {"hi", "awa"}:
+            rendered_language = body.language
+            scope = milestone.external_id if milestone else body.key
+            message = (f"{day} को {scope} में {len(decisions)} निर्णय लंबित हैं।" if body.language == "hi"
+                       else f"{day} का {scope} मा {len(decisions)} फैसला बाकी बा।")
         links = decisions[:5]
         notes.append("Open a decision to investigate its cause, owner and deadline.")
     elif topic == "authority":
@@ -217,7 +234,7 @@ def answer(session, actor, read, body, places, case, events, topic, inference):
     if event and event.facts.get("ack_due") and topic in {"finding", "impact", "steps", "authority"}:
         notes.append(f"Acknowledgement due {event.facts['ack_due']}.")
     unique = {s["evidence_id"]: s for s in sources}
-    return dict(topic=topic, message=message, notes=notes, sources=list(unique.values())[:24],
+    return dict(topic=topic, message=message, rendered_language=rendered_language, notes=notes, sources=list(unique.values())[:24],
                 source_count=len(unique), events=links, inference=inference,
                 milestone=milestone.external_id if milestone else None)
 

@@ -17,6 +17,8 @@ from app.ai.llm_provider import AgentLLMClient
 from app.ai.ollama_client import OllamaClient
 from app.api.agent import router as agent_router
 from app.api.operations import router as officer_router
+from app.api.voice import router as voice_router
+from app.services.voice import MAX_BYTES as VOICE_MAX_BYTES
 from app.api.intelligence import router as intelligence_router
 from app.api.system import router
 from app.api.business import router as business_router
@@ -119,6 +121,7 @@ def create_app(settings: Settings | None = None, *, ollama_transport=None, opena
     app.include_router(agent_router, prefix=settings.api_prefix)
     app.include_router(intelligence_router, prefix=settings.api_prefix)
     app.include_router(officer_router, prefix=settings.api_prefix)
+    app.include_router(voice_router, prefix=settings.api_prefix)
 
     @app.middleware("http")
     async def track_request(request: Request, call_next):
@@ -142,6 +145,8 @@ def create_app(settings: Settings | None = None, *, ollama_transport=None, opena
             path = request.url.path.rstrip("/")
             batch = settings.upload_max_pdfs if path.endswith("/imports/inspections") else 1
             cap = settings.upload_max_bytes*batch+65536 if "/imports/" in path else 16384
+            if path.startswith((settings.api_prefix+"/assistant/voice/", settings.api_prefix+"/officer/voice/")) and path.endswith("/transcribe"):
+                cap = VOICE_MAX_BYTES
             original_receive = request.receive
             received = 0
 

@@ -1,5 +1,6 @@
 import "./assistant.css";
 import {Firewall} from "./Firewall";
+import {VoiceInput} from "./Voice";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useMatch, useSearchParams } from "react-router";
@@ -15,7 +16,7 @@ import { QUESTION_LIMIT, questionsFor, scopeKey } from "./contracts";
 import { useAssistantSession } from "./session";
 
 export function CopilotDock({ open, onClose }) {
-  const { date, riskWindow, district, setDistrict, selected: mapProject, setSelected, setFilters } = useReview();
+  const { date, riskWindow, district, setDistrict, selected: mapProject, setSelected, setFilters, language="en" } = useReview();
   const routeProject=useMatch("/projects/:projectId")?.params.projectId;
   const [search]=useSearchParams();
   const selected=routeProject||search.get("project_id")||mapProject;
@@ -240,6 +241,7 @@ export function CopilotDock({ open, onClose }) {
         }}
       >
         {session.warm?.status==="pending"&&<p role="status">Preparing the local model. Your question will be ready to send when warm-up finishes.</p>}
+        {!pending && <VoiceInput key={language+session.segment} language={language} draft={session.draft} setDraft={session.setDraft} limit={QUESTION_LIMIT}/>}
         <div className="copilot-input-wrap">
           <textarea
             aria-label="Ask AI Assistant"
