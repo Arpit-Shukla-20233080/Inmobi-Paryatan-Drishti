@@ -23,7 +23,7 @@ export const PageHeader=({title,description,children})=><header className="page-
 export function StatusBadge({status,label}) {
   const [text,tone]=statuses[status]||[status||"Unknown","gray"];
   const Icon=tone==="red"?AlertCircle:tone==="gray"?HelpCircle:tone==="amber"||tone==="blue"?Clock:Check;
-  return <span className={"badge tone-"+tone}><Icon size={13} aria-hidden="true"/>{label||text}</span>;
+  return <span className={"badge tone-"+tone+(["GREEN","AMBER","RED"].includes(status)?" register-badge":"")}><Icon size={13} aria-hidden="true"/>{label||text}</span>;
 }
 export const FreshnessIndicator=({status})=><StatusBadge status={status} label={status==="CURRENT"?"Data current":undefined}/>;
 export function MetricCard({label,value,icon:Icon,tone="teal",detail,onClick,active=false}) {
@@ -42,9 +42,9 @@ export function Tabs({items,value,onChange}) {
   return <nav className="tab-row" aria-label="Section views">{items.map((item)=>
     <Button key={item.value} aria-pressed={value===item.value} onClick={()=>onChange(item.value)}>{item.label}</Button>)}</nav>;
 }
-export const Table=({caption,columns,rows,getKey})=><div className="table-wrap"><table><caption>{caption}</caption>
+export const Table=({caption,columns,rows,getKey,onActivate})=><div className="table-wrap"><table><caption>{caption}</caption>
   <thead><tr>{columns.map(c=><th key={c.key} scope="col">{c.label}</th>)}</tr></thead><tbody>
-  {rows.map(row=><tr key={getKey(row)}>{columns.map(c=><td key={c.key}>{c.render?c.render(row):row[c.key]}</td>)}</tr>)}
+  {rows.map(row=><tr key={getKey(row)} className={onActivate?"selectable-row":undefined} onClick={onActivate?e=>{if(!e.target.closest("a,button,input,select,summary"))onActivate(row);}:undefined}>{columns.map(c=><td key={c.key}>{c.render?c.render(row):row[c.key]}</td>)}</tr>)}
   </tbody></table></div>;
 export const Pagination=({page,onChange})=><nav aria-label="Pagination" className="filter-bar">
   <Button disabled={!page.offset} onClick={()=>onChange(Math.max(0,page.offset-page.limit))}>Previous</Button>
@@ -58,9 +58,10 @@ export const InlineAlert=({children})=><p className="inline-alert" role="status"
 export const ErrorState=({error,retry})=><div className="feedback error" role="alert"><AlertCircle size={24}/>
   <strong>Monitoring data unavailable</strong><p>{error?.message}</p>{retry&&<Button onClick={retry}>Try again</Button>}</div>;
 export function Dialog({title,open,onClose,children,className="",closeLabel="Close dialog"}) {
-  const ref=useRef(null), id=useId();
+  const ref=useRef(null), id=useId(), opener=useRef(null);
+  useEffect(()=>()=>{if(opener.current?.isConnected)opener.current.focus({preventScroll:true});},[]);
   useEffect(()=>{const dialog=ref.current;
-    if(open&&!dialog.open) dialog.showModal();
+    if(open&&!dialog.open) {opener.current=document.activeElement;dialog.showModal();}
     if(!open&&dialog.open) dialog.close();
   },[open]);
   return <dialog className={className} ref={ref} aria-labelledby={id} onCancel={onClose} onClose={onClose}>

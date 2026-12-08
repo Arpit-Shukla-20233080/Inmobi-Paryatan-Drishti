@@ -48,7 +48,7 @@ export function groupFacets(projects) {
   const severityOrder=["HIDDEN_HANDOVER_RISK","OTHER_HANDOVER_RISK","OVERDUE_MILESTONE","FINANCIAL_ANOMALY","INSUFFICIENT_EVIDENCE","UNKNOWN","NO_CONFIRMED_RISK"];
   const groups=[...grouped.values()].map(group=>{
     const highest=severityOrder.find(key=>group.counts[key]||(key==="FINANCIAL_ANOMALY"&&group.financial));
-    const tone=highest==="FINANCIAL_ANOMALY"?"amber":categories.find(([key])=>key===highest)?.[2]??"gray";
+    const tone=highest==="FINANCIAL_ANOMALY"?"purple":categories.find(([key])=>key===highest)?.[2]??"gray";
     return {...group,tone};
   });
   return {groups,unmapped};
@@ -58,7 +58,12 @@ export function groupProjects(projects,geo,risks,noRisk,uncertain) {
   return groupFacets(projectFacets(projects,geo,risks,noRisk,uncertain));
 }
 
-const districtAliases = new Map([["Faizabad","Ayodhya"], ["Allahabad","Prayagraj"], ["Shrawasti","Shravasti"]]);
+const districtAliases = new Map([
+  ["Faizabad","Ayodhya"], ["Allahabad","Prayagraj"], ["Shrawasti","Shravasti"],
+  ["Kanshiram Nagar","Kasganj"], ["Samli","Shamli"], ["Kheri","Lakhimpur Kheri"],
+  ["Mahamaya Nagar","Hathras"], ["Jyotiba Phule Nagar","Amroha"],
+  ["Sant Ravidas Nagar (Bhadohi)","Bhadohi"], ["Bara Banki","Barabanki"], ["Mahrajganj","Maharajganj"],
+]);
 export function canonicalDistrict(name) {
   return districtAliases.get(name) || name;
 }

@@ -65,6 +65,14 @@ it("searches, pages and shows multiple register statuses for synthetic projects"
   expect(await screen.findByRole("table",{name:"9 matching projects"})).toBeVisible();
 });
 
+it("intersects city and district filters before paginating",()=>{
+  const rows=[
+    {district:"Mathura",city:"Vrindavan"}, {district:"Mathura",city:"Mathura"},
+    {district:"Test district",city:"Vrindavan"}, {district:"Mathura"},
+  ];
+  expect(rows.filter(row=>projectMatches(row,{district:"Mathura",city:"Vrindavan"}))).toEqual([rows[0]]);
+});
+
 it("filters anomalies and unmapped projects without inventing a project status",()=>{
   const risks=[{project_id:"T-9",classification:"FINANCIAL_ANOMALY"}];
   const filters={district:"__unmapped__",category:"FINANCIAL_ANOMALY",risks,placements:{"Fixture district":{}}};

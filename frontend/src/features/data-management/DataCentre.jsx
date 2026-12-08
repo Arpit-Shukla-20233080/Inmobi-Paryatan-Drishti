@@ -21,6 +21,7 @@ function DataError({query,description}) {
 }
 
 function Freshness({dashboard}) {
+  const [copyState,setCopyState]=useState("");
   const value=dashboard.data;
   const monitoring=dashboard.isError?(value?"STALE":"UNAVAILABLE"):value?.meta.monitoring;
   const retrieval=dashboard.isError?(value?"STALE":"UNAVAILABLE"):value?.meta.retrieval;
@@ -28,7 +29,7 @@ function Freshness({dashboard}) {
     {value||dashboard.isError?<dl className="data-meta">
       <div><dt>Monitoring decisions</dt><dd><StatusBadge status={monitoring}/></dd></div>
       <div><dt>Semantic retrieval</dt><dd><StatusBadge status={retrieval}/></dd></div>
-      <div><dt>Revision</dt><dd className="data-id" data-testid="data-revision">{value?.data_revision||"Unavailable"}</dd></div>
+      <div><dt>Revision</dt><dd className="data-id" data-testid="data-revision">{value?.data_revision||"Unavailable"}</dd>{value?.data_revision&&<button className="link-button" onClick={async()=>{try{await navigator.clipboard.writeText(value.data_revision);setCopyState("Copied");}catch{setCopyState("Select the revision to copy");}}}>{copyState||"Copy revision"}</button>}</div>
     </dl>:<LoadingState label="Checking monitoring and retrieval freshness"/>}
     {(monitoring&&monitoring!=="CURRENT"||retrieval&&retrieval!=="CURRENT")&&<InlineAlert>
       Open original evidence while the affected monitoring decisions or semantic index are incomplete.</InlineAlert>}

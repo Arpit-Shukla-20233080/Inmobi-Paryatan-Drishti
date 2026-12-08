@@ -1,3 +1,5 @@
+import {localLabel} from "../../lib/workspaceLanguage";
+import {TriageButton} from "../dashboard/ProjectPanel";
 import {ProjectIntelligence} from "./Intelligence";
 import {Link,useParams} from "react-router";
 import {Card,EmptyState,InlineAlert,LoadingState,PageHeader,SectionHeader,StatusBadge,Tabs,formatPercent} from "../../components/ui";
@@ -13,7 +15,7 @@ import {EvidenceComparison} from "./Evidence";
 import {assistantHref} from "../assistant/contracts";
 import "./investigation.css";
 
-const tabs=[["overview","Overview"],["milestones","Milestones"],["blockers","Blocker history"],["financials","Financials"],["evidence","Evidence"],["simulator","Delay simulator"],["precedents","Precedents"]]
+const tabs=[["overview","Overview"],["milestones","Milestones"],["blockers","Blocker history"],["financials","Financials"],["evidence","Evidence"],["simulator","Delay simulator"],["precedents","Precedents"],["actions","Actions"]]
   .map(([value,label])=>({value,label}));
 
 function MilestoneList({items,chosen,onSelect}) {
@@ -50,11 +52,20 @@ export function MilestoneInvestigation({decision,histories,link}) {
     <Timeline events={milestoneEvents(decision,histories)} project={decision.project_id}/></Card></div>;
 }
 
-export default function Project() {
-  const {projectId}=useParams();
-  const {date,riskWindow,params,search,set,link}=useInvestigation();
-  const requested=search.get("milestone_id");
-  const tab=tabs.some(tab=>tab.value===search.get("tab"))?search.get("tab"):requested?"milestones":"overview";
+export default function Project({drawerId}={}) {
+  const route=useParams();
+  const projectId=drawerId||route.projectId;
+  const {date,riskWindow,language,params,search,set:update,link}=useInvestigation();
+  const requested=search.get(drawerId?"inspectMilestone":"milestone_id");
+  const requestedTab=search.get(drawerId?"inspectTab":"tab");
+  const tab=tabs.some(item=>item.value===requestedTab)?requestedTab:requested?"milestones":"overview";
+  function set(fields) {
+    if(!drawerId) return update(fields);
+    const mapped={};
+    if("milestone_id" in fields) mapped.inspectMilestone=fields.milestone_id;
+    if("tab" in fields) mapped.inspectTab=fields.tab;
+    update(mapped,{replace:true});
+  }
   const query=useProject(projectId,{...params,limit:50});
   const reference=query.data;
   const geo=useLocalGeography();
@@ -83,15 +94,17 @@ export default function Project() {
       geo.isSuccess?(mapped?"Representative district location":"Unmapped"):"Location precision unavailable"].join(" · ")}>
       <WorkspaceMeta envelope={reference} date={date}/>
     </PageHeader>
-    <div className="invest-actions"><Link to={link("/projects")}>Project directory</Link>
+    {drawerId&&<Link className="drawer-full-link" to={link(projectPath(projectId),{tab,milestone_id:requested})}>{localLabel(language,"Open full page")} ↗</Link>}
+    {(!drawerId||tab==="actions")&&<div className="invest-actions"><Link to={link("/projects")}>Project directory</Link>
       <Link to={link("/map",scope)}>Show on project map</Link>
       <Link to={link("/risks",{project_id:projectId})}>Project risks</Link>
       <Link to={link("/reports",{tab:"create",project_id:projectId})}>Create project brief</Link>
       <Link className="button" to={assistantHref({date,riskWindow},{project:projectId,milestone:tab==="overview"?null:chosen?.milestone_id,
         preset:"explain",from:"project"})}>Ask AI</Link>
-    </div>
+    </div>}
     <Tabs items={tabs} value={tab} onChange={next=>set({tab:next})}/>
     {tab==="overview"&&<Card><SectionHeader title="Project summary"/>
+      {chosen&&<div className="drawer-status"><strong>{chosen.milestone_id}</strong><StatusBadge status={chosen.original_register_status}/><StatusBadge status={chosen.derived_monitoring_status}/><span>Effective deadline · {chosen.effective_due_date||"Unavailable"}</span></div>}
       <Facts values={[
         ["Milestones",project.milestone_count],["Confirmed upcoming handovers",complete?items.filter(item=>item.upcoming_handover_flag).length:null],
         ["Open canonical blockers",historyReady?histories.filter(item=>item.state==="OPEN").length:null],
@@ -123,6 +136,11 @@ export default function Project() {
         <BlockerHistory histories={requested?histories.filter(item=>item.milestone_id===requested):histories} cutoff={date}/>
       </>)}
     {["precedents","simulator"].includes(tab)&&<ProjectIntelligence tab={tab} project={projectId} items={items} milestone={requested&&requested!==chosen?.milestone_id?null:chosen?.milestone_id} select={id=>set({milestone_id:id,tab})}/>}
+    {tab==="actions"&&<Card><SectionHeader title="Project actions"/><div className="invest-actions">
+      <TriageButton id={projectId} date={date} onFinish={drawerId?()=>update({inspect:null,inspectTab:null,inspectMilestone:null}):undefined}/>
+      <Link to={link("/data",{tab:"field-intake",project_id:projectId,milestone_id:chosen?.milestone_id})}>Open field intake</Link>
+      <Link to={link("/reports",{tab:"create",project_id:projectId})}>Create project brief</Link>
+      </div></Card>}
     {tab==="financials"&&<FinancialRecord record={financial}/>}
     {tab!=="blockers"&&blockers.isError&&<InlineAlert>Canonical blocker history is unavailable.</InlineAlert>}
     {tab==="overview"&&inventory.isError&&<InlineAlert>Complete milestone inventory is unavailable.</InlineAlert>}

@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import {Link,useNavigate} from "react-router";
-import {FileText} from "lucide-react";
+
 import {Button,Card,EmptyState,ErrorState,InlineAlert,LoadingState,PageHeader,Pagination,SectionHeader,Table} from "../../components/ui";
 import {queryKey,useDashboard,useRead} from "../../services/queries";
 import {positiveId,useInvestigation} from "../investigation/navigation";
@@ -28,7 +28,7 @@ function History({context,report,generation}) {
   return <Card>
     <SectionHeader title={report?"Revision history":"Report history"} description={report?
       "Open a saved revision and its recorded provenance.":"Open a brief to review its findings or retrieve an approved PDF."}
-      action={!report&&<Link className="button report-primary" to={context.link("/reports",{tab:"create"})}><FileText size={16}/> Create review brief</Link>}/>
+      />
     {!report&&<label className="report-check"><input type="checkbox" checked={approved}
       onChange={e=>{setApproved(e.target.checked);setOffset(0);}}/> Approved history only</label>}
     {query.isError?<ErrorState error={query.error} retry={query.refetch}/>:!page?<LoadingState label="Loading saved briefs"/>:

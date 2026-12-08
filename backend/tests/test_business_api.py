@@ -49,6 +49,19 @@ def inspection(line="Routine measurements were recorded.", project="XX-77"):
         return doc.tobytes()
 
 
+def test_register_city_uses_only_agreeing_register_status_sources():
+    from app.services.project_directory import register_city
+
+    def source(city, role="REGISTER_STATUS"):
+        return {"role": role, "fields": {"city": city}}
+
+    rows = [{"citations": [source("Vrindavan"), source("Mathura", "DEADLINE")]},
+            {"citations": [source(" Vrindavan ")]}]
+    assert register_city(rows) == "Vrindavan"
+    assert register_city(rows + [{"citations": [source("Mathura")]}]) is None
+    assert register_city([{"citations": [{"role": "REGISTER_STATUS", "fields": {}}]}]) is None
+
+
 def register():
     # Independent sample using the approved header schema.
     import csv

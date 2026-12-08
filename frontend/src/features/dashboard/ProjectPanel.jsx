@@ -90,28 +90,37 @@ function MilestonePanel({milestone,params,generation,reference,onEvidence}) {
   </div>;
 }
 
-export default function ProjectPanel({selected,preferredMilestone,params,generation,reference,register,geographyKnown,onEvidence,onClose,origin}) {
-  const [manual,setManual]=useState(null);
+export function TriageButton({id,date,onFinish}) {
   const [triaging,setTriaging]=useState(false);
   const reviewCtx=useReview();
   const client=useQueryClient();
-  const query=useProject(selected?.project_id,params,generation);
-  const id=selected?.project_id;
+
 
   async function investigateAndStage() {
     if(!id) return;
     setTriaging(true);
     try {
-      await triageProject(id,params?.review_date);
+      await triageProject(id,date);
       void client.invalidateQueries({queryKey:["api","/agent/actions"]});
       invalidateMonitoring(client);
+      onFinish?.();
       reviewCtx?.setCopilotOpen?.(true);
     } catch {
+      onFinish?.();
       reviewCtx?.setCopilotOpen?.(true);
     } finally {
       setTriaging(false);
     }
   }
+  return <Button disabled={triaging} onClick={investigateAndStage}>
+            <Wand2 size={14}/> {triaging?"Auditing & staging…":"AI Investigate & Stage Actions"}
+          </Button>;
+}
+
+export default function ProjectPanel({selected,preferredMilestone,params,generation,reference,register,geographyKnown,onEvidence,onClose,origin}) {
+  const [manual,setManual]=useState(null);
+  const query=useProject(selected?.project_id,params,generation);
+  const id=selected?.project_id;
   const firstPage=query.data?.data.milestones;
   const fullList=useMapData("/projects/"+encodeURIComponent(id)+"/milestones",params,
     {enabled:!!id&&firstPage?.next_offset!=null,generation});
@@ -136,9 +145,7 @@ export default function ProjectPanel({selected,preferredMilestone,params,generat
         {project.financial.financial_anomaly&&<StatusBadge status="FINANCIAL_ANOMALY"/>}
         <p className="muted">Financial coverage · {project.financial.coverage?.toLowerCase()||"unavailable"}</p>
         <nav aria-label="Selected project actions" className="context-actions">
-          <Button disabled={triaging} onClick={investigateAndStage}>
-            <Wand2 size={14}/> {triaging?"Auditing & staging…":"AI Investigate & Stage Actions"}
-          </Button>
+          <TriageButton id={id} date={params.review_date}/>
           <Link to={contextLink("/projects/"+encodeURIComponent(id),nav)}>View project details</Link>
           <Link to={contextLink("/risks",nav)}>Open Risk Radar context</Link>
           <Link to={assistantHref(nav,{...nav,preset:"explain",from:origin})}><Sparkles size={14}/> Open full AI Workbench</Link>

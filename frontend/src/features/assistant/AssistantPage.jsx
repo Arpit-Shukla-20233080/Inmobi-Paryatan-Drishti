@@ -5,7 +5,7 @@ import {useQueryClient} from "@tanstack/react-query";
 import {ArrowDown,Box,CircleHelp,MessageSquare,Plus,Send,Settings2} from "lucide-react";
 import {Button,Card,Drawer,FreshnessIndicator,InlineAlert,PageHeader,SectionHeader,StatusBadge} from "../../components/ui";
 import {useAssistantStatus,useDashboard,useMapData,useRead,useSystem} from "../../services/queries";
-import {projectPath,useInvestigation} from "../investigation/navigation";
+import {useInvestigation} from "../investigation/navigation";
 import {WindowFilter,readable} from "../investigation/shared";
 import {Answer,CitationList} from "./Answer";
 import {originHref,presets,QUESTION_LIMIT,questionsFor,safeCitations,scopeKey} from "./contracts";
@@ -81,7 +81,7 @@ function ContextPanel({selection,view,latest}) {
     <dl><div><dt>Review date</dt><dd>{scope.date}</dd></div>
       {project&&<div><dt>District or region</dt><dd>{project.district||"Unrecorded"}</dd></div>}
       {milestone&&<div><dt>Current monitoring</dt><dd><StatusBadge status={milestone.derived_monitoring_status}/></dd></div>}</dl>
-    {project&&<Link to={view.link(projectPath(project.project_id),{milestone_id:milestone?.milestone_id})}>Open project intelligence</Link>}
+    {project&&<Link to={"?"+new URLSearchParams({...Object.fromEntries(view.search),inspect:project.project_id,...(milestone?{inspectMilestone:milestone.milestone_id}:{})})}>Open project intelligence</Link>}
     {latest&&<section className="assistant-context-evidence"><h3>Sources from the latest answer</h3>
       <CitationList turn={latest} items={safeCitations(latest.response.data)}/>
       {latest.response.data.missing_information?.length>0&&<p className="muted">See the answer for missing information.</p>}</section>}
@@ -166,8 +166,8 @@ export default function AssistantPage() {
       {originLink&&<Link to={originLink}>Return to investigation</Link>}
       <Button className="assistant-mobile-context" onClick={()=>setDrawer(true)}><Settings2 size={16}/> Context and sources</Button>
     </div>
-    <Readiness status={currentStatus} system={system} session={session} disabled={busy}
-      refresh={refreshStatus} monitoring={summary?.freshness_status} retrieval={summary?.meta.retrieval}/>
+    <details className="service-disclosure"><summary>Local AI service status</summary><Readiness status={currentStatus} system={system} session={session} disabled={busy}
+      refresh={refreshStatus} monitoring={summary?.freshness_status} retrieval={summary?.meta.retrieval}/></details>
     {selection.invalid&&<InlineAlert>The requested project or milestone could not be verified. Select a valid context or clear the selection.</InlineAlert>}
     {summary&&summary.freshness_status!=="CURRENT"&&<InlineAlert>Monitoring is {readable(summary.freshness_status)} for this review.</InlineAlert>}
     <div className="assistant-layout">

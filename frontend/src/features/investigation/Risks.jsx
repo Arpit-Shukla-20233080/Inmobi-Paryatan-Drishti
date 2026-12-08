@@ -87,7 +87,8 @@ export default function Risks() {
   const archivedContext=stored&&!sameDate;
   const all=list.data?.data.items||[];
   const rows=handovers?all.filter(item=>["HIDDEN_HANDOVER_RISK","OTHER_HANDOVER_RISK"].includes(item.classification)):all;
-  const page=pageSlice(rows,Number(search.get("page"))||1,10);
+  const ordered=[...rows].sort((a,b)=>(a.days_remaining??Infinity)-(b.days_remaining??Infinity));
+  const page=pageSlice(ordered,Number(search.get("page"))||1,10);
   const focused=id?(sameDate?stored:null):selectRisk(rows,search);
   const selectedEnvelope=id?persisted.data:list.data;
   const data=(summary.data?.lastPublished||summary.data)?.data;
@@ -97,17 +98,17 @@ export default function Risks() {
     ["Other upcoming handovers",data?.other_upcoming_milestones,Activity,"OTHER_HANDOVER_RISK"],
     ["Open canonical blockers",data?.open_blockers,AlertTriangle,null],
     ["Overdue milestones",data?.overdue_milestones,Clock,"OVERDUE_MILESTONE"],
-    ["Financial anomalies",data?.financial_anomalies,Wallet,"FINANCIAL_ANOMALY"],
+    ["Projects over budget",data?.financial_anomalies,Wallet,"FINANCIAL_ANOMALY"],
     ["Insufficient-evidence decisions",data?.decision_counts.INSUFFICIENT_EVIDENCE,CircleHelp,"UNVERIFIED_EVIDENCE"],
   ];
   function selectCategory(next) {
     set({category:next,view:null,page:null,risk_id:null,milestone_id:null,classification:null,blocker_id:null});
   }
   const columns=[
-    {key:"scope",label:"Project and milestone",render:r=><><strong>{r.project_id}</strong><small>{r.milestone_id||"Project-level"}</small></>},
+    {key:"scope",label:"Project and milestone",render:r=><><button className="link-button" onClick={()=>set({inspect:r.project_id,inspectMilestone:r.milestone_id})}>{r.project_id}</button><small>{r.milestone_id||"Project-level"}</small></>},
     {key:"classification",label:"Alert classification",render:r=><StatusBadge status={r.classification}/>},
     {key:"register",label:"Register status",render:r=>r.original_register_status?<StatusBadge status={r.original_register_status}/>:"Unavailable"},
-    {key:"deadline",label:"Effective deadline",render:r=><>{r.deadline||"Unavailable"}<small>{r.days_remaining==null?"":r.days_remaining+" days"}</small></>},
+    {key:"deadline",label:"Effective deadline",render:r=><>{r.deadline||"Unavailable"}<small>{r.days_remaining==null?"":r.days_remaining<0?Math.abs(r.days_remaining)+" days overdue":r.days_remaining+" days left"}</small></>},
     {key:"lifecycle",label:"Lifecycle",render:r=>lifecycle(r.state)},
     {key:"open",label:"Investigation",render:r=><Link to={link("/risks",{project_id:r.project_id,category,
       risk_id:r.risk_id,milestone_id:r.milestone_id,classification:r.classification,blocker_id:r.blocker_id})}
@@ -120,8 +121,9 @@ export default function Risks() {
       <WorkspaceMeta envelope={summary.data} date={date}/>
     </PageHeader>
     <Link className="button" to={link("/risks",{tab:"systemic"})}>Systemic Pattern Radar</Link>
-    <div className="invest-metrics">{metrics.map(([label,value,icon,key])=><MetricCard key={label} label={label} value={value}
+    <div className="invest-metrics">{metrics.filter((_,i)=>[0,1,3,4].includes(i)).map(([label,value,icon,key])=><MetricCard key={label} label={label} value={value}
       icon={icon} active={category===key} onClick={key?()=>selectCategory(key):undefined}/>)}</div>
+    <div className="risk-shortcuts">{metrics.filter((_,i)=>[2,5,6].includes(i)).map(([label,value,,key])=><Button key={key} aria-pressed={category===key} onClick={()=>selectCategory(key)}>{label} · {value??"—"}</Button>)}</div>
     {summary.isError&&<QueryState query={summary}/>}
     {summary.data?.lastPublished&&<InlineAlert>Portfolio totals show the last published monitoring revision.</InlineAlert>}
     <Card className="invest-filters" aria-label="Risk filters">

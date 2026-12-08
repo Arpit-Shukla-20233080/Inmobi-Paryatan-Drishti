@@ -22,6 +22,7 @@ class Wire(BaseModel):
 
 
 class DirectoryRow(ProjectInfo):
+    city: str | None = None
     register_statuses: list[str]
     monitoring_category: str | None
     open_blockers_count: int

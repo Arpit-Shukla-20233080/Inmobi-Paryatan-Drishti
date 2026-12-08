@@ -84,7 +84,7 @@ Screenshots and logs are local development artifacts under `storage/benchmarks/`
 
 ### Handoff and limits
 
-The map uses representative district locations. Financial comparison and the expanded milestone register are bounded to 50 projects per view. Context links expose stable IDs for Phase 17. Formal business evaluation is **NOT RUN**. Docker runtime verification is deferred to Phase 24.
+The map uses representative district locations. The expanded milestone register accepts up to 100 projects per view. Legacy financial detail lookups are bounded to 50 projects. Context links expose stable IDs for Phase 17. Formal business evaluation is **NOT RUN**. Docker runtime verification is deferred to Phase 24.
 
 ## Hackathon alignment
 

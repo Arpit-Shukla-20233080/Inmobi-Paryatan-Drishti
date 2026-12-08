@@ -4,22 +4,22 @@ import {Cell,Pie,PieChart,ResponsiveContainer,Tooltip} from "recharts";
 import {read} from "../../services/api";
 import {Button,Card,ErrorState,InlineAlert,LoadingState,SectionHeader,formatMoney,formatPercent} from "../../components/ui";
 import {budgetSlices,decisionSlices,districtFinances} from "./model";
-import {FinancialFacts} from "./ProjectPanel";
+import {Money} from "../investigation/shared";
 
 function Ring({items,center,label,money=false}) {
   return <div className="analytics-ring-grid">
     <div className="metric-ring" aria-hidden="true"><ResponsiveContainer width="100%" height={145}>
       <PieChart accessibilityLayer={false}><Pie data={items} dataKey="value" innerRadius={48} outerRadius={67} stroke="none" isAnimationActive={false}>
         {items.map(item=><Cell key={item.name} fill={item.color}/>)}</Pie>
-        <Tooltip formatter={number=>money?formatMoney(number):number}/></PieChart>
+        <Tooltip formatter={number=>money?"₹"+Number(number).toLocaleString("en-IN"):number}/></PieChart>
     </ResponsiveContainer><div className="ring-center"><strong>{center}</strong><small>{label}</small></div></div>
     <ul className="chart-summary" aria-label={label+" values"}>{items.map(item=><li key={item.name}>
-      <span aria-hidden="true" style={{background:item.color}}/>{item.name}<b>{money?formatMoney(item.value):item.value}</b>
+      <span aria-hidden="true" style={{background:item.color}}/>{item.name}<b>{money?<Money value={item.value}/>:item.value}</b>
     </li>)}</ul>
   </div>;
 }
 
-export function Budget({totals,anomalies}) {
+export function Budget({totals,anomalies,alertRecords=false}) {
   const slices=budgetSlices(totals);
   return <Card className="analytics-card" id="financial-analytics">
     <SectionHeader title="Budget overview" description="Portfolio-wide · project-level rupee totals"/>
@@ -27,9 +27,9 @@ export function Budget({totals,anomalies}) {
       <div className="budget-fallback"><strong>{formatPercent(totals?.utilization_pct)}</strong><p>Budget utilization</p>
         {totals?.overrun_rupees>0?<InlineAlert>Budget overrun · {formatMoney(totals.overrun_rupees)}</InlineAlert>:
           <p className="muted">A budget proportion is unavailable for these values.</p>}</div>}
-    <FinancialFacts record={totals}/>
+    {!alertRecords&&<p className="budget-approved">Approved allocation <strong><Money value={totals?.approved_rupees}/></strong></p>}
     <p className="muted">Financial coverage · {totals?.valid_projects??"—"} of {totals?.total_projects??"—"} projects
-      {totals?.totals_scope==="KNOWN_DATA"?" · known data only":""} · {anomalies??"—"} financial {anomalies===1?"anomaly":"anomalies"}</p>
+      {totals?.totals_scope==="KNOWN_DATA"?" · known data only":""} · {anomalies??"—"} {alertRecords?"financial alert records":"projects over budget"}</p>
   </Card>;
 }
 
@@ -37,7 +37,7 @@ export function Decisions({summary}) {
   const slices=decisionSlices(summary);
   return <Card className="analytics-card" id="decision-distribution">
     <SectionHeader title="Milestone decisions" description="Portfolio-wide · one decision per milestone"/>
-    {slices?.length?<Ring items={slices} center={summary.total_milestones} label="Milestone decisions"/>:
+    {slices?.length?<ul className="decision-bars">{slices.map(item=><li key={item.name}><span>{item.name}</span><div><i style={{width:(100*item.value/summary.total_milestones)+"%",background:item.color}}/></div><b>{item.value}</b></li>)}</ul>:
       <p className="panel-empty">{slices?"No applicable decisions in this review.":"Complete decision distribution unavailable."}</p>}
     <p className="muted">Insufficient-evidence decisions are separate from extraction review candidates.</p>
   </Card>;

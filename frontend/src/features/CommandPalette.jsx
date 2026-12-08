@@ -20,7 +20,7 @@ export function CommandPalette(){
   const rows=[
     ["Assistant audit",view.link("/assistant",{suggest:"audit",project_id:project,milestone_id:view.search.get("milestone_id")})],
     ["Firewall demo",view.link("/assistant",{panel:"firewall"})],
-    ...projects.flatMap(p=>[[p.project_id+" · "+p.name,view.link(projectPath(p.project_id))],
+    ...projects.flatMap(p=>[[p.project_id+" · "+p.name,"?"+new URLSearchParams({...Object.fromEntries(view.search),inspect:p.project_id})],
       ["Simulate delay · "+p.project_id,view.link(projectPath(p.project_id),{tab:"simulator"})]]),
     ...districts.map(d=>["District · "+d,view.link("/map",{district:d})])
   ];

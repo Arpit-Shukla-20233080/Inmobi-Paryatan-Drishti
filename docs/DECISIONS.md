@@ -1,5 +1,7 @@
 # Architectural decisions
 
+The statewide synthetic demo uses an independent register, inspection store and search index. It retains V2 cases 1–45 with synthetic town assignments and supplies 55 new cases for the remaining districts. The submitted V2 fixture and its evaluation results belong to the original edition. City names support filtering and field review. Map markers retain district-level precision. The [Uttar Pradesh municipal list](https://localbodies.up.nic.in/DLBGO/4936%2031-07-2024.pdf) and [state district profiles](https://www.nri.up.gov.in/article/en/district-profiles) provide geographic reference.
+
 These records establish Phase 00 direction. Pending verification and proposed details are explicitly identified.
 
 ## ADR 01 · A modular monolith and JavaScript frontend

@@ -98,6 +98,7 @@ describe("agentic governance UI & copilot dock", () => {
     );
     render(<MemoryRouter initialEntries={["/"]}><App /></MemoryRouter>);
 
+    fireEvent.click(await screen.findByRole("button",{name:"Portfolio investigations"}));
     fireEvent.click(await screen.findByRole("button",{name:"Pending approvals"}));
     expect(await screen.findByText("Autonomous AI Action Queue")).toBeVisible();
     expect(await screen.findByText(/Escalation Notice · SYN-P0006/)).toBeVisible();
@@ -113,6 +114,7 @@ describe("agentic governance UI & copilot dock", () => {
       env({ projects_audited: 50, findings_detected: 12, staged_count: 4, staged_actions: [stagedEscalation] })
     );
     render(<MemoryRouter initialEntries={["/"]}><App /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button",{name:"Portfolio investigations"}));
     fireEvent.click(await screen.findByRole("button",{name:"Pending approvals"}));
     const btn = await screen.findByRole("button", { name: /Run Autonomous AI Scan/ });
     fireEvent.click(btn);

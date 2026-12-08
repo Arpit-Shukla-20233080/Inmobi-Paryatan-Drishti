@@ -1,5 +1,7 @@
 # HTTP API contract
 
+The project directory (`GET /api/v1/projects`) includes a nullable `city` field and accepts a case-insensitive exact `city` query parameter alongside `district`. The city comes from the effective register rows at the selected review date. Missing or conflicting recorded city names yield null.
+
 Native URLs use `http://127.0.0.1:8000` and the default prefix `/api/v1`. FastAPI publishes the local schema at `/openapi.json`. Both `/docs` and `/redoc` open that schema by default. Developers may set `INTERACTIVE_API_DOCS=true` in development to load the interactive documentation and its external assets. Infrastructure probes retain their Phase 01 bodies.
 
 | Method and path | Purpose and data schema | Filters and request |

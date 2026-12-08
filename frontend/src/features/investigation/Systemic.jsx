@@ -17,6 +17,6 @@ export function Systemic({compact=false}){
         <p>{row.projects_count} projects · {row.hidden_green_count} Hidden GREEN ({row.hidden_green_rate_pct}%) · {row.overdue_count} overdue</p>
         <p>{exactMoney(row.rupees_at_risk)} at risk · {row.affected_districts.join(", ")}</p></li>)}</ul>
       <h3>Bottleneck clusters</h3>{!d.bottleneck_clusters.length&&<p>No clusters reported.</p>}
-      {d.bottleneck_clusters.map(row=><section key={row.category}><h4>{row.category}</h4><p>{row.open_blockers} open blockers across {row.projects_affected} projects · {exactMoney(row.rupees_stalled)} stalled</p>
-        <p>{row.districts.join(", ")}</p>{row.sample_project_ids.map(id=><Link className="button" key={id} to={view.link(projectPath(id))}>{id}</Link>)}</section>)}</>}</>}</Card>;
+      {d.bottleneck_clusters.map(row=><details className="pattern-theme" key={row.category}><summary>{row.category} · {row.open_blockers} open blockers</summary><p>{row.open_blockers} open blockers across {row.projects_affected} projects · {exactMoney(row.rupees_stalled)} stalled</p>
+        <p>{row.districts.join(", ")}</p>{row.sample_project_ids.map(id=><Link className="button" key={id} to={view.link(projectPath(id))}>{id}</Link>)}</details>)}</>}</>}</Card>;
 }

@@ -1,6 +1,6 @@
 import {lazy,Suspense} from "react";
 import {Link} from "react-router";
-import {Button,Card,EmptyState,InlineAlert,LoadingState,PageHeader,Pagination,SectionHeader,StatusBadge,Table} from "../../components/ui";
+import {Button,Card,EmptyState,InlineAlert,LoadingState,PageHeader,Pagination,SectionHeader,StatusBadge,Table,formatPercent} from "../../components/ui";
 import {useMapData,useRead,useProjectFinancial} from "../../services/queries";
 import {UNMAPPED,projectFacets} from "../../components/mapModel";
 import {useLocalGeography} from "../dashboard/Geography";
@@ -38,10 +38,10 @@ export default function Financials() {
     (!onlyAnomaly||project.finance?.financial_anomaly));
   const page=pageSlice(filtered,Number(search.get("page"))||1,8);
   const chart=filtered.flatMap(p=>p.finance?.coverage==="COMPLETE"&&Number.isSafeInteger(p.finance.approved_rupees)&&
-    Number.isSafeInteger(p.finance.spent_rupees)?[p.finance]:[]).slice(0,16);
+    Number.isSafeInteger(p.finance.spent_rupees)?[{...p.finance,district:p.district}]:[]);
   const anomalyCount=freshTogether(inventory.data,anomalies.data)?anomalies.data?.data.items.length:null;
   const columns=[
-    {key:"name",label:"Project",render:p=><button type="button" className="link-button" onClick={()=>set({project_id:p.project_id})}>
+    {key:"name",label:"Project",render:p=><button type="button" className="link-button" onClick={()=>set({inspect:p.project_id,inspectTab:"financials"})}>
       <strong>{p.project_id}</strong> {p.name}</button>},
     {key:"district",label:"District or region",render:p=>p.district||"Unrecorded"},
     {key:"approved",label:"Approved",render:p=><Money value={p.finance?.approved_rupees}/>},
@@ -59,14 +59,17 @@ export default function Financials() {
       <Link className="button" to={assistantHref({date,riskWindow},{project:selectedQuery.data?.data.project_id,
         preset:"finance",from:"financials"})}>Ask AI</Link>
     </PageHeader>
+    {portfolio.data&&<dl className="finance-totals">
+      {[["Approved budget","approved_rupees"],["Total expenditure","spent_rupees"],["Remaining budget","remaining_rupees"],["Budget utilization","utilization_pct"]].map(([label,key])=><div key={key}><dt>{label}</dt><dd>{key==="utilization_pct"?formatPercent(portfolio.data.data[key]):<Money value={portfolio.data.data[key]}/>}</dd></div>)}
+    </dl>}
     <div className="invest-finance-grid">
       {portfolio.isPending||portfolio.isError?<QueryState query={portfolio} label="Loading portfolio financials"/>:
-        <Budget totals={portfolio.data.data} anomalies={anomalyCount}/>}
-      <Card><SectionHeader title="Financial anomalies" description="Applicable project budget overruns"/>
+        <Budget totals={portfolio.data.data} anomalies={anomalyCount} alertRecords/>}
+      <Card><SectionHeader title="Financial anomalies" description="Project and milestone allocation alerts"/>
         {anomalies.isPending||anomalies.isError?<QueryState query={anomalies} label="Loading financial anomalies"/>:
-          anomalies.data.data.items.length?<ul className="invest-list">{anomalies.data.data.items.map(risk=><li key={risk.project_id}>
-            <button type="button" className="link-button" onClick={()=>set({project_id:risk.project_id})}>{risk.project_id}</button>
-            <p>{risk.explanation}</p></li>)}</ul>:<p>No applicable financial anomalies.</p>}
+          anomalies.data.data.items.length?<ul className="invest-list">{anomalies.data.data.items.map(risk=><li key={risk.project_id+"/"+(risk.milestone_id||"project")}>
+            <button type="button" className="link-button" onClick={()=>set({inspect:risk.project_id,inspectTab:"financials",inspectMilestone:risk.milestone_id})}>{risk.project_id}</button>
+            <details><summary>{risk.milestone_id||"Project budget"}</summary><p>{risk.explanation.replace(/(\d+) rupees/g,(_,value)=>"₹"+Number(value).toLocaleString("en-IN"))}</p></details></li>)}</ul>:<p>No applicable financial anomalies.</p>}
       </Card>
     </div>
     <Card className="invest-filters" aria-label="Financial filters">
@@ -85,7 +88,7 @@ export default function Financials() {
       <div className="invest-actions"><Link to={link(projectPath(selected),{tab:"financials"})}>Open project intelligence</Link>
         <Button onClick={()=>set({project_id:null})}>Close financial detail</Button></div>
     </div>}
-    <Card><SectionHeader title="Approved versus expended" description="Comparable project snapshots in the current filter"/>
+    <Card><SectionHeader title="District budget comparison" description="Approved allocation and expenditure for comparable projects in the current filter"/>
       {query.isError?<QueryState query={query}/>:portfolio.isPending||inventory.isPending||query.isFetching?<LoadingState label="Loading project budgets"/>:legacy&&all.length>investigationsLimit?
         <InlineAlert>The portfolio comparison is unavailable above {investigationsLimit} projects.</InlineAlert>:
         <Suspense fallback={<LoadingState label="Preparing budget chart"/>}><FinanceChart rows={chart}/></Suspense>}

@@ -17,6 +17,7 @@ test("dated replay, confirmed filing, staged delay and evidence firewall", async
   expect(Boolean(token), "Set the disposable server operator token").toBe(true);
 
   await page.goto("/?review_date=" + date);
+  await page.getByText("Review history",{exact:true}).click();
   await page.getByText("Replay " + milestone, {exact: true}).click();
   const current = page.getByText(/Current decision ·/);
   await expect(current).toContainText(date);

@@ -31,7 +31,10 @@ const envelope=(data,day="2026-11-24",rev="one",fresh="CURRENT")=>({data,review_
   request_id:"unit",meta:{source_revision:3},warnings:[]});
 const page=items=>({items,next_offset:null,total:items.length});
 const setup=()=>render(<MemoryRouter><App/></MemoryRouter>);
-beforeAll(async()=>{await import("@/features/Overview");});
+beforeAll(async()=>{
+  HTMLDialogElement.prototype.showModal=function(){this.setAttribute("open","");};
+  HTMLDialogElement.prototype.close=function(){this.removeAttribute("open");};
+  await import("@/features/Overview");});
 beforeEach(()=>{
   vi.stubGlobal("ResizeObserver",class {observe(){} unobserve(){} disconnect(){}});
   vi.stubGlobal("fetch",vi.fn(async name=>({ok:true,json:async()=>name.endsWith(".json")?locations:{features:[]}})));
@@ -94,6 +97,7 @@ it("follows KPI filters, keeps portfolio totals visible and resets match scope",
   expect(await screen.findByRole("button",{name:"Map group District A: 1"})).toBeVisible();
   expect(screen.getByText("Portfolio-wide totals")).toBeVisible();
   expect(within(metrics).getByRole("button",{name:/Total projects/})).toHaveTextContent("3");
+  fireEvent.click(screen.getByText(/^Filters/,{selector:"summary"}));
   fireEvent.click(screen.getByRole("button",{name:"Reset filters"}));
   expect(await screen.findByRole("button",{name:"Map group District A: 2"})).toBeVisible();
 });
@@ -102,12 +106,17 @@ it("keeps list, project and scope synchronized and shows missing revised deadlin
   fireEvent.click(await screen.findByRole("button",{name:"Map group District A: 2"}));
   const list=screen.getByRole("list",{name:"Applicable projects"});
   fireEvent.click(within(list).getByRole("button",{name:/^TEST-1/}));
-  const p=await screen.findByRole("region",{name:"Selected project"});
-  expect(await within(p).findByText("Register GREEN")).toBeVisible();
-  expect(within(p).getByText("Hidden handover risk")).toBeVisible();
+  const p=await screen.findByRole("dialog",{name:"Project intelligence"});
+  fireEvent.click(await within(p).findByRole("button",{name:"Milestones",exact:true}));
+  const status=await within(p).findByRole("region",{name:"Original versus derived status"});
+  expect(await within(status).findByText("Register GREEN")).toBeVisible();
+  expect(within(status).getByText("Hidden handover risk")).toBeVisible();
   expect(within(p).getByText("Verified revised deadline").parentElement).toHaveTextContent("Unavailable");
+  fireEvent.click(within(p).getByRole("button",{name:"Close project"}));
+  fireEvent.click(screen.getByText(/^Filters/,{selector:"summary"}));
   fireEvent.change(screen.getByRole("searchbox",{name:"Project search"}),{target:{value:"museum"}});
-  await waitFor(()=>expect(screen.queryByRole("region",{name:"Selected project"})).toBeNull());
+  await waitFor(()=>expect(within(list).queryByRole("button",{name:/^TEST-1/})).toBeNull());
+  await waitFor(()=>expect(screen.queryByRole("dialog",{name:"Project intelligence"})).toBeNull());
 });
 
 it("preserves the project list when local geography fails and reports precision as unavailable",async()=>{
@@ -118,7 +127,7 @@ it("preserves the project list when local geography fails and reports precision 
   expect(within(list).queryByText(/district unresolved/)).toBeNull();
   expect(screen.queryByRole("button",{name:/Unmapped projects/})).toBeNull();
   fireEvent.click(within(list).getByRole("button",{name:/^TEST-1/}));
-  const panel=await screen.findByRole("region",{name:"Selected project"});
+  const panel=await screen.findByRole("dialog",{name:"Project intelligence"});
   expect(await within(panel).findByText(/Location precision unavailable/)).toBeVisible();
 });
 

@@ -1,8 +1,9 @@
+import {localLabel} from "../lib/workspaceLanguage";
 import {Systemic} from "./investigation/Systemic";
 import {ReviewReplay} from "./dashboard/ReviewReplay";
 import {lazy, Suspense, useEffect, useMemo, useRef, useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {Link, useSearchParams} from "react-router";
+import {Link, useNavigate, useSearchParams} from "react-router";
 import {assistantHref} from "./assistant/contracts";
 import {Building2, CalendarCheck, ChartPie, RefreshCw, ShieldAlert} from "lucide-react";
 import {useReview} from "../context";
@@ -10,18 +11,17 @@ import {invalidateMonitoring, monitoring, pages, useDashboard} from "../services
 import {categories, groupFacets, projectFacets, UNMAPPED} from "../components/mapModel";
 import {Button, Card, EmptyState, ErrorState, FreshnessIndicator, InlineAlert, LoadingState, MetricCard, PageHeader, SectionHeader, StatusBadge, formatPercent} from "../components/ui";
 import Geography, {DistrictFilter, useLocalGeography} from "./dashboard/Geography";
-import ProjectPanel, {EvidenceDialog} from "./dashboard/ProjectPanel";
+import {EvidenceDialog} from "./dashboard/ProjectPanel";
 import {Attention, Priority, Timeline} from "./dashboard/Attention";
 import {ALL, HANDOVERS, filterProjects, priorityAlerts} from "./dashboard/model";
 import {useDashboardRecords} from "./dashboard/useDashboardRecords";
 import {AgentCommandQueue} from "./dashboard/AgentCommandQueue";
 import "./dashboard/dashboard.css";
 
-const Analytics=lazy(()=>import("./dashboard/Analytics").then(module=>({default:function AnalyticsPanels({summary,projects,reference,geographyKnown,handoverRisks}){
-  const {Budget,Decisions,DistrictComparison}=module;
+const Analytics=lazy(()=>import("./dashboard/Analytics").then(module=>({default:function AnalyticsPanels({summary}){
+  const {Budget,Decisions}=module;
   return <><div className="analytics-grid"><Budget totals={summary?.financial_totals} anomalies={summary?.financial_anomalies}/>
-    <Decisions summary={summary}/></div><DistrictComparison projects={projects} reference={reference}
-      geographyKnown={geographyKnown} handoverRisks={handoverRisks}/></>;
+    <Decisions summary={summary}/></div></>;
 }})));
 const DEFAULTS={search:"",category:ALL,register:ALL};
 
@@ -53,7 +53,7 @@ function Filters({filters,change,riskWindow,setRiskWindow,geo,catalog,district,o
 
 function MilestoneRegister({projects,params,reference,generation,onProject,onClose}) {
   const query=useQuery({queryKey:["api","/milestones/view",generation,params,projects.map(p=>p.project_id)],
-    enabled:projects.length>0&&projects.length<=50,queryFn:async({signal})=>{
+    enabled:projects.length>0&&projects.length<=100,queryFn:async({signal})=>{
       const rows=[];
       for(let start=0;start<projects.length;start+=4) {
         const results=await Promise.all(projects.slice(start,start+4).map(p=>pages(
@@ -67,7 +67,7 @@ function MilestoneRegister({projects,params,reference,generation,onProject,onClo
   return <Card className="analytics-card" id="milestone-view">
     <SectionHeader title="Milestones in this project view" description="Applicable milestone decisions"
       action={<Button onClick={onClose}>Close milestone list</Button>}/>
-    {projects.length===0?<p>No matching projects.</p>:projects.length>50?<p>Choose a smaller project scope to list milestones.</p>:
+    {projects.length===0?<p>No matching projects.</p>:projects.length>100?<p>Choose a smaller project scope to list milestones.</p>:
       query.isPending?<LoadingState label="Loading milestone decisions"/>:query.isError?<ErrorState error={query.error}/>:
       <div className="table-wrap"><table><caption>{query.data.length} applicable milestone records</caption>
         <thead><tr>{["Milestone","Register","Monitoring","Effective deadline"].map(c=><th key={c} scope="col">{c}</th>)}</tr></thead>
@@ -83,9 +83,13 @@ function jump(id) {
 }
 
 export default function Overview({mapOnly=false}) {
-  const {date,riskWindow,setRiskWindow,district,setDistrict,selected,setSelected,filters,setFilters,setCopilotOpen}=useReview();
-  const client=useQueryClient(), [preferred,setPreferred]=useState(null),[evidence,setEvidence]=useState(null),
+  const {language,date,riskWindow,setRiskWindow,district,setDistrict,selected,setSelected,filters,setFilters,setCopilotOpen}=useReview();
+  const label=key=>localLabel(language,key);
+  const client=useQueryClient(), [evidence,setEvidence]=useState(null),
     [milestones,setMilestones]=useState(false);
+  const navigate=useNavigate();
+  const [historyOpen,setHistoryOpen]=useState(false);
+  const [toolsOpen,setToolsOpen]=useState(false);
   const [queue,setQueue]=useState(false);
   const params=monitoring(date,riskWindow),summary=useDashboard(params);
   const fortnight=useDashboard(monitoring(date,14));
@@ -93,9 +97,9 @@ export default function Overview({mapOnly=false}) {
   const reference=observed?.lastPublished||observed;
   const records=useDashboardRecords(params,filters,summary.isError?null:reference);
   const geo=useLocalGeography();
-  const [search]=useSearchParams();
+  const [search,setSearch]=useSearchParams();
   const incomingProject=mapOnly?search.get("project_id"):null;
-  const incomingDistrict=mapOnly?search.get("district"):null;
+  const incomingDistrict=search.get("district");
   useEffect(()=>{if(incomingDistrict)setDistrict(incomingDistrict);},[incomingDistrict,setDistrict]);
   const incomingMilestone=search.get("milestone_id");
   const appliedMapContext=useRef(null);
@@ -117,8 +121,8 @@ export default function Overview({mapOnly=false}) {
     setFilters(DEFAULTS);
     setDistrict(project.location?project.district:UNMAPPED);
     setSelected(incomingProject);
-    setPreferred(incomingMilestone);
-  },[all,geo.isSuccess,incomingProject,incomingMilestone,setDistrict,setFilters,setSelected]);
+    setSearch(prev=>{const next=new URLSearchParams(prev);next.set("inspect",incomingProject);if(incomingMilestone) next.set("inspectMilestone",incomingMilestone);return next;},{replace:true});
+  },[all,geo.isSuccess,incomingProject,incomingMilestone,setDistrict,setFilters,setSelected,setSearch]);
   useEffect(()=>{
     if(selected&&records.matchedReady&&!records.loading&&!records.updateGap&&geo.isSuccess&&!chosen) setSelected(null);
   },[selected,records.matchedReady,records.loading,records.updateGap,geo.isSuccess,chosen,setSelected]);
@@ -134,36 +138,35 @@ export default function Overview({mapOnly=false}) {
   function change(key,value){setFilters(last=>({...last,[key]:value}));}
   function districtSelect(value) {
     setDistrict(value);
+    setSearch(prev=>{const next=new URLSearchParams(prev);if(value)next.set("district",value);else next.delete("district");next.delete("project_id");next.delete("milestone_id");return next;},{replace:true});
     if(selected&&value&&!(value===UNMAPPED?!chosen?.location:chosen?.district===value)) setSelected(null);
   }
   function focus(project,milestone) {
     const row=models.find(p=>p.project_id===project);
     if(!row) return;
     if(geo.isSuccess) setDistrict(row.location?row.district:UNMAPPED);
-    setPreferred(milestone||null);
+
     setSelected(project);
-    jump("selected-project");
+    const next=new URLSearchParams(search);
+    next.set("inspect",project);
+    if(geo.isSuccess)next.set("district",row.location?row.district:UNMAPPED);
+    if(milestone) next.set("inspectMilestone",milestone); else next.delete("inspectMilestone");
+    setSearch(next);
   }
   function reset() {
-    setFilters(DEFAULTS);setDistrict(null);setSelected(null);setMilestones(false);setRiskWindow(14);
+    setFilters(DEFAULTS);setDistrict(null);setSelected(null);setMilestones(false);setSearch(prev=>{const next=new URLSearchParams(prev);for(const key of ["district","project_id","milestone_id"])next.delete(key);next.set("risk_window_days","14");return next;},{replace:true});
   }
-  function chooseCategory(value) {change("category",value);jump("priority");}
-  function allProjects() {setFilters(DEFAULTS);setDistrict(null);setSelected(null);jump("geography");}
+  function chooseCategory(value) {change("category",value);jump("geography");}
+  function allProjects() {navigate("/projects?review_date="+date+"&risk_window_days="+riskWindow);}
   const displayDate=new Intl.DateTimeFormat("en-IN",{dateStyle:"long",timeZone:"UTC"}).format(new Date(date+"T00:00:00Z"));
   return <div className={"phase16 "+(mapOnly?"map-workspace":"")}>
     <PageHeader title={mapOnly?"Project Map":"Portfolio Overview"}
-      description={mapOnly?"Explore registered projects by district and monitoring category.":"Monitor handovers, project geography and expenditure across Uttar Pradesh Tourism."}>
+      description={displayDate+" · "+riskWindow+"-day inclusive handover window"}>
       <div className="page-labels"><span className="synthetic"><span/>Synthetic data</span><FreshnessIndicator status={freshness}/>
         <Link className="button" to={assistantHref({date,riskWindow},{project:chosen?.project_id,
           preset:chosen?"explain":"handovers",from:mapOnly?"map":"overview"})}>Ask AI</Link>
         {!mapOnly&&<Link className="button" to={"/reports?tab=create&review_date="+date+"&risk_window_days="+riskWindow}>Create portfolio brief</Link>}</div>
     </PageHeader>
-    <div className="review-line">As of <strong>{displayDate}</strong><span>·</span>{riskWindow}-day inclusive handover window</div>
-    {!mapOnly&&<ReviewReplay/>}
-    <Filters filters={filters} change={change} riskWindow={riskWindow} setRiskWindow={setRiskWindow}
-      geo={geo} catalog={records.catalog} district={district} onDistrict={districtSelect} reset={reset}
-      count={visible.length} ready={records.matchedReady} unavailable={summary.isError||records.projectError}
-      onRefresh={()=>{summary.refetch();invalidateMonitoring(client);}}/>
     {summary.isPending&&<LoadingState/>}
     {summary.isError&&<ErrorState error={summary.error} retry={()=>summary.refetch()}/>}
     {observed&&observed.freshness_status!=="CURRENT"&&<InlineAlert>Monitoring is {observed.freshness_status.toLowerCase()} for this review.
@@ -179,29 +182,37 @@ export default function Overview({mapOnly=false}) {
         <MetricCard label="Hidden GREEN risks" value={d.hidden_green_milestones} icon={ShieldAlert} tone="red"
           active={filters.category==="HIDDEN_HANDOVER_RISK"} onClick={()=>chooseCategory("HIDDEN_HANDOVER_RISK")}/>
         <MetricCard label="Budget utilization" value={formatPercent(d.financial_totals?.utilization_pct)} icon={ChartPie}
-          onClick={()=>jump("financial-analytics")}/>
+          onClick={()=>navigate("/financials?review_date="+date+"&risk_window_days="+riskWindow)}/>
       </div></>}
-    {!mapOnly&&<Button onClick={()=>setMilestones(v=>!v)}>Milestone register</Button>}
+
     <div className="dashboard-main">
       <Geography geo={geo} model={model} all={all} visible={visible} covered={covered} selected={selected} district={district}
-        onSelect={districtSelect} onProject={focus} loading={records.loading} unavailable={mapUnavailable}>
-        {chosen&&<ProjectPanel key={selected+"/"+(preferred||"")} selected={chosen} preferredMilestone={preferred}
-          params={params} generation={records.generation} reference={reference} register={filters.register} geographyKnown={geo.isSuccess}
-          onEvidence={setEvidence} onClose={()=>setSelected(null)} origin={mapOnly?"map":"overview"}/>}
+        toolbar={<details className="map-filter-menu"><summary>{label("Filters")} {([filters.search,district,filters.category!==ALL,filters.register!==ALL,riskWindow!==14].filter(Boolean).length || "")}</summary><Filters filters={filters} change={change} riskWindow={riskWindow} setRiskWindow={setRiskWindow}
+      geo={geo} catalog={records.catalog} district={district} onDistrict={districtSelect} reset={reset}
+      count={visible.length} ready={records.matchedReady} unavailable={summary.isError||records.projectError}
+      onRefresh={()=>{summary.refetch();invalidateMonitoring(client);}}/></details>}
+        fullMap={mapOnly} date={date} riskWindow={riskWindow} onSelect={districtSelect} onProject={focus} loading={records.loading} unavailable={mapUnavailable}>
       </Geography>
-      {!mapOnly&&<div className="command-side"><Systemic compact/><div className="filter-bar"><Button aria-pressed={!queue} onClick={()=>setQueue(false)}>Contradiction diffs</Button><Button aria-pressed={queue} onClick={()=>setQueue(true)}>Pending approvals</Button></div>{queue?<AgentCommandQueue date={date} district={district} onOpenCopilot={()=>setCopilotOpen?.(true)}/>:<Priority alerts={alerts} freshness={freshness} unavailable={riskUnavailable}
-        loading={!records.matchedReady||records.loading} onFocus={focus} onEvidence={setEvidence}/>}</div>}
+      {!mapOnly&&<section className="review-queue"><header><p className="kicker">{label("Handover monitoring")}</p><h2>{label("Priority queue")}</h2></header>
+        {riskUnavailable || records.loading ? <p className="queue-empty">{riskUnavailable?"Priority alerts unavailable for this revision.":"Loading priority alerts…"}</p>:
+          alerts.length ? <ol>{alerts.slice(0,5).map((r,i)=><li key={[r.project_id,r.milestone_id,r.blocker_id,i].join("/")}>
+            <button onClick={()=>focus(r.project_id,r.milestone_id)}><span className={"queue-rail "+(r.classification==="HIDDEN_HANDOVER_RISK"?"critical":"")}/>
+            <span><strong>{r.milestone_id}</strong><small>{all.find(p=>p.project_id===r.project_id)?.district||"District unavailable"} · {r.classification==="HIDDEN_HANDOVER_RISK"?"Hidden GREEN":"Handover risk"}</small></span>
+            <b>{r.days_remaining==null?"—":r.days_remaining+"d"}</b></button></li>)}</ol>:<p className="queue-empty">No matching handover alerts.</p>}
+        <Link to={"/risks?category=HANDOVERS&review_date="+date+"&risk_window_days="+riskWindow}>{label("Open Risk Radar")} →</Link></section>}
     </div>
+    {!mapOnly&&<div className="review-tools"><details onToggle={event=>setHistoryOpen(event.currentTarget.open)}><summary>{label("Review history")}</summary>{historyOpen&&<ReviewReplay/>}</details>
+      <Button onClick={()=>setMilestones(v=>!v)}>Milestone register</Button>
+      <Button aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>{label("Portfolio investigations")}</Button></div>}
+    {!mapOnly&&toolsOpen&&<div className="investigation-tools"><Systemic compact/><div className="filter-bar"><Button onClick={()=>setQueue(false)}>Contradiction diffs</Button><Button onClick={()=>setQueue(true)}>Pending approvals</Button></div>
+      {queue?<AgentCommandQueue date={date} district={district} onOpenCopilot={()=>setCopilotOpen?.(true)}/>:<Priority alerts={alerts} freshness={freshness} unavailable={riskUnavailable} loading={records.loading} onFocus={focus} onEvidence={setEvidence}/>}
+      <Attention financials={finances} review={records.review} summary={d} date={date} generation={records.generation} reference={reference} onFocus={focus} onEvidence={setEvidence} unavailable={mapUnavailable||records.financialError||records.loading}/>
+      <Timeline alerts={alerts} window={riskWindow} onFocus={focus} unavailable={riskUnavailable||records.loading}/></div>}
     {milestones&&reference&&!mapOnly&&<MilestoneRegister projects={visible} params={params} reference={reference}
       generation={records.generation} onProject={focus} onClose={()=>setMilestones(false)}/>}
-    {!mapOnly&&<><Attention financials={finances} review={records.review} summary={d}
-      date={date} generation={records.generation} reference={reference} onFocus={focus}
-      onEvidence={setEvidence} unavailable={mapUnavailable||records.financialError||records.loading}/>
-      <Suspense fallback={<LoadingState label="Preparing financial charts"/>}>
-        <Analytics summary={d} projects={all} reference={reference} geographyKnown={geo.isSuccess} handoverRisks={records.allRisks}/>
-      </Suspense>
-      <Timeline alerts={alerts} window={riskWindow} onFocus={focus} unavailable={riskUnavailable||records.loading}/>
-    </>}
+    {!mapOnly&&<Suspense fallback={<LoadingState label="Preparing financial charts"/>}>
+      <Analytics summary={d}/>
+    </Suspense>}
     {evidence&&<EvidenceDialog id={evidence} date={date} onClose={()=>setEvidence(null)}/>}
   </div>;
 }

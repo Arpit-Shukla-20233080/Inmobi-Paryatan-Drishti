@@ -41,7 +41,7 @@ export function decisionSlices(summary) {
   return [
     {name:"Hidden GREEN",value:hidden,color:"var(--red)"},
     {name:"Other handover risk",value:other,color:"var(--amber)"},
-    {name:"Other confirmed risk",value:confirmed-hidden-other,color:"#68538b"},
+    {name:"Other confirmed risk",value:confirmed-hidden-other,color:"var(--blue)"},
     {name:"No confirmed risk",value:noRisk,color:"var(--primary)"},
     {name:"Insufficient evidence",value:insufficient,color:"var(--gray)"},
   ].filter(item=>item.value);

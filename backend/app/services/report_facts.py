@@ -133,7 +133,7 @@ def build_facts(session,app,configuration,day,window):
     projects,milestones,label = selected_scope(session,configuration,day,window)
     if not projects:
         raise JobError("REPORT_SCOPE_NOT_FOUND",404)
-    if len(projects)>50:
+    if len(projects)>100:
         raise JobError("REPORT_SCOPE_TOO_LARGE",422)
     project_ids = [p.id for p in projects]
     state = app.jobs.freshness(session,day=day)

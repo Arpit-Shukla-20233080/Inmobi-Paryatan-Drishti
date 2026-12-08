@@ -1,5 +1,18 @@
 # Implementation status
 
+## Statewide officer demo
+
+The separate statewide edition has 100 synthetic projects in 75 Uttar Pradesh districts and 96 cities or towns. Its register contains 308 milestones. Its 451 imported S01 pages are indexed for retrieval. Use Projects to select a district and city, review open blockers and upcoming handovers, and open the underlying project or inspection.
+
+To reproduce it locally, run the following from the repository root with the backend virtual environment active. Supply the delivered V2 output folder containing the CSV and inspection PDFs.
+
+```powershell
+python scripts/build_statewide_demo.py --source "<V2 output folder>" --output storage/statewide-input
+python scripts/import_intelligence_demo.py --dataset storage/statewide-input --storage storage/statewide-100
+```
+
+Set `STORAGE_ROOT=storage/statewide-100`, `DATABASE_URL=sqlite:///./storage/statewide-100/demo.sqlite` and `MODEL_CACHE_DIRECTORY` to the existing local BGE cache in the repository's local environment file. Run `python scripts/index_inspections.py` and restart the local backend. The review date is 24 November 2026.
+
 Status values are **NOT STARTED**, **IN PROGRESS**, **IMPLEMENTED**, **VERIFIED**, and **BLOCKED**. IMPLEMENTED records completed work awaiting acceptance checks. VERIFIED requires passing applicable checks. See the [implementation plan](IMPLEMENTATION_PLAN.md) for scope and dependencies.
 
 | Phase | Work | Status |

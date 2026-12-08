@@ -142,6 +142,7 @@ it.each([["directory",Directory],["finance",Financials]])("hydrates %s through p
     path==="/financials/summary"?env({total_projects:10,valid_projects:9,totals_scope:"KNOWN_DATA",approved_rupees:9000,spent_rupees:0,remaining_rupees:9000,utilization_pct:"0",
       projects:projects.map(p=>({project_id:p.project_id,approved_rupees:p.approved_rupees,spent_rupees:p.spent_rupees,remaining_rupees:p.approved_rupees,utilization_pct:p.utilization_pct,coverage_status:p.approved_rupees===null?"MISSING":"COMPLETE"}))}):env(page([]));
   mount(<Component/>);const table=await screen.findByRole("table",{name:/10 (matching|applicable) projects/});
+  if(_label==="directory") fireEvent.click(screen.getByRole("button",{name:"Show all columns"}));
   expect(within(table).getAllByText("Not recorded").length).toBeGreaterThan(0);expect(within(table).getAllByText("₹0").length).toBeGreaterThan(0);
   fireEvent.click(screen.getByText("Next"));expect(await screen.findByText("P9")).toBeVisible();expect(requests.some(r=>/^\/(?:financials\/)?projects\//.test(r.path))).toBe(false);
 });

@@ -50,11 +50,11 @@ def dashboard(read: Reading):
 
 
 @router.get("/projects",response_model=Envelope[Page[DirectoryRow]])
-def projects(read: Reading,paging: PagingParams,district: Search=None,search: Search=None,
+def projects(read: Reading,paging: PagingParams,district: Search=None,search: Search=None,city: Search=None,
              register_status: RegisterStatus|None=None,decision_status: DecisionStatus|None=None):
     preview = read.preview()
     with Session(read.app.reader) as session:
-        items = directory_rows(session, preview, read.window, district=district, search=search,
+        items = directory_rows(session, preview, read.window, district=district, search=search, city=city,
                                register_status=register_status, decision_status=decision_status)
     return read.respond(paging.pack(items))
 

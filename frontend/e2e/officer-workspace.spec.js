@@ -32,9 +32,10 @@ for(const width of [390,1440]){
     await page.setViewportSize({width,height:900});const errors=[];page.on("pageerror",e=>errors.push(e.message));const calls=await fixture(page);
     await page.goto("/?review_date=2026-11-24&risk_window_days=14");
     await expect(page.getByLabel("Portfolio metrics").getByRole("button")).toHaveCount(4);
-    await expect(page.locator(".leaflet-overlay-pane path.district")).toHaveCount(75);
+    await expect(page.locator(".leaflet-overlay-pane path.district-shape")).toHaveCount(75);
     const marker=page.locator(".map-scene .marker-host").first();await marker.focus();await expect(page.locator(".leaflet-tooltip")).toContainText("Chitrakoot");
     expect((await marker.boundingBox()).width).toBe(26);
+    await page.getByText("Review history",{exact:true}).click();
     await page.getByText("Replay "+milestone,{exact:true}).click();
     await expect(page.getByRole("link",{name:"2026-11-22 · Evidence 12"})).toBeVisible();
     const slider=page.getByRole("slider");await slider.focus();await slider.press("ArrowLeft");await slider.press("ArrowLeft");await slider.press("ArrowLeft");
@@ -43,7 +44,13 @@ for(const width of [390,1440]){
     expect(await page.evaluate(()=>globalThis.document.documentElement.scrollWidth<=globalThis.innerWidth+1)).toBe(true);
     await page.keyboard.press("Control+k");const dialog=page.getByRole("dialog",{name:"Workspace commands"});await expect(dialog).toBeVisible();
     const search=dialog.getByRole("searchbox");await search.fill("Chitrakoot signage");await search.press("Tab");await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/projects\/SYN-P0006\?review_date=2026-11-21/);
+    await expect(page).toHaveURL(/inspect=SYN-P0006/);
+    expect(new URL(page.url()).searchParams.get("review_date")).toBe("2026-11-21");
+    await page.reload();
+    const sheet=page.getByRole("dialog",{name:"Project intelligence"});
+    await expect(sheet.getByRole("heading",{name:"Chitrakoot signage"})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
     await page.goto("/financials?review_date=2026-11-21");await expect(page.getByRole("table",{name:"1 applicable projects"})).toBeVisible();
     await page.getByLabel("Workspace language").selectOption("awa");await page.reload();
     await expect(page.getByLabel("Workspace language")).toHaveValue("awa");
@@ -52,3 +59,21 @@ for(const width of [390,1440]){
     expect(errors).toEqual([]);
   });
 }
+
+test("district selection opens a URL-backed project drawer and preserves map context",async({page})=>{
+  await fixture(page);
+  await page.goto("/map?review_date=2026-11-24");
+  await expect(page.getByRole("list",{name:"Applicable projects"})).toHaveCount(0);
+  await page.getByRole("button",{name:"Select Chitrakoot district",exact:true}).click();
+  const entry=page.getByRole("list",{name:"Applicable projects"}).getByRole("button",{name:/SYN-P0006/});
+  await entry.click();
+  const sheet=page.getByRole("dialog",{name:"Project intelligence"});
+  await expect(sheet.getByRole("heading",{name:"Chitrakoot signage"})).toBeVisible();
+  await expect(page).toHaveURL(/inspect=SYN-P0006/);
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(entry).toBeVisible();
+  await entry.click();
+  await page.keyboard.press("Escape");
+  await expect(entry).toBeFocused();
+});

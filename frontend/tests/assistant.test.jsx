@@ -160,6 +160,7 @@ it("prevents duplicate warm-ups and keeps deterministic questions usable when Qw
   let resolve;
   warmAssistant.mockImplementationOnce(()=>new Promise(done=>{resolve=done;}));
   renderApp();
+  fireEvent.click(await screen.findByText("Local AI service status"));
   const ready=await screen.findByRole("region",{name:"Assistant readiness"});
   expect(await within(ready).findByText("Qwen unavailable")).toBeVisible();
   expect(await within(ready).findByText("Semantic retrieval not warmed")).toBeVisible();
