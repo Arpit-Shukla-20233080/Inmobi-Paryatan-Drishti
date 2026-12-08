@@ -1,0 +1,406 @@
+"""initial provenance schema
+
+Revision ID: 0001
+Revises: 
+"""
+
+from alembic import op
+import sqlalchemy as sa
+
+
+revision = '0001'
+down_revision = None
+branch_labels = None
+depends_on = None
+
+
+APPEND_ONLY = (
+    "milestone_register_snapshots", "project_financial_snapshots", "financial_evidence",
+    "blockers", "blocker_events", "blocker_event_evidence", "risk_alert_evidence", "audit_events",
+    "reports",
+)
+REPORT_LINKS = ("report_projects", "report_alerts", "report_evidence")
+
+
+def _guard(name, table, action, condition=None):
+    when = f" WHEN {condition}" if condition else ""
+    op.execute(
+        f"CREATE TRIGGER {name} BEFORE {action} ON {table}{when} "
+        "BEGIN SELECT RAISE(ABORT, 'immutable provenance or version'); END"
+    )
+
+
+def _install_integrity_guards():
+    for table in APPEND_ONLY:
+        _guard(f"{table}_no_update", table, "UPDATE")
+        _guard(f"{table}_no_delete", table, "DELETE")
+    _guard("project_identity", "projects", "UPDATE OF id, external_id, created_at")
+    _guard("milestone_identity", "milestones", "UPDATE")
+    _guard("source_document_identity", "source_documents",
+           "UPDATE OF id, document_type, original_filename, storage_ref, sha256, size_bytes, created_at")
+    _guard("source_document_page_count", "source_documents", "UPDATE OF page_count",
+           "OLD.page_count IS NOT NULL AND NEW.page_count IS NOT OLD.page_count")
+    _guard("source_document_no_delete", "source_documents", "DELETE")
+    _guard("source_import_identity", "source_imports", "UPDATE OF id, document_id, version, imported_at")
+    _guard("source_import_terminal", "source_imports", "UPDATE OF status",
+           "OLD.status NOT IN ('PENDING', 'PROCESSING') AND NEW.status <> OLD.status")
+    _guard("source_import_no_delete", "source_imports", "DELETE")
+    _guard("source_evidence_content", "source_evidence",
+           "UPDATE OF id, document_id, document_type, evidence_type, ordinal, row_values, "
+           "page_text, content_sha256, source_date, recorded_at")
+    _guard("source_evidence_verified", "source_evidence", "UPDATE OF validation_status",
+           "OLD.validation_status = 'VERIFIED' AND NEW.validation_status <> OLD.validation_status")
+    _guard("source_evidence_no_delete", "source_evidence", "DELETE")
+    _guard("evidence_association_identity", "evidence_associations", "UPDATE OF id, evidence_id, project_id, milestone_id")
+    _guard("evidence_association_verified", "evidence_associations", "UPDATE OF status",
+           "OLD.status = 'VERIFIED' AND NEW.status <> OLD.status")
+    _guard("evidence_association_no_delete", "evidence_associations", "DELETE", "OLD.status = 'VERIFIED'")
+    conflicting_csv_scope = (
+        "NEW.status = 'VERIFIED' AND EXISTS ("
+        "SELECT 1 FROM source_evidence AS source JOIN evidence_associations AS link "
+        "ON link.evidence_id = source.id WHERE source.id = NEW.evidence_id "
+        "AND source.evidence_type = 'CSV_ROW' AND link.status = 'VERIFIED' AND "
+        "(link.project_id <> NEW.project_id OR (link.milestone_id IS NOT NULL "
+        "AND NEW.milestone_id IS NOT NULL AND link.milestone_id <> NEW.milestone_id)))"
+    )
+    _guard("csv_verified_scope_insert", "evidence_associations", "INSERT", conflicting_csv_scope)
+    _guard("csv_verified_scope_update", "evidence_associations", "UPDATE OF status", conflicting_csv_scope)
+    _guard("risk_alert_content", "risk_alerts",
+           "UPDATE OF id, project_id, milestone_id, blocker_id, register_snapshot_id, classification, severity, "
+           "deadline, days_remaining, explanation, follow_up, owner_role, review_date, rule_version, evaluated_at, "
+           "context_key, revision")
+    _guard("risk_alert_no_delete", "risk_alerts", "DELETE")
+    _guard("risk_alert_no_reactivate", "risk_alerts", "UPDATE OF state",
+           "OLD.state <> 'ACTIVE' AND NEW.state <> OLD.state")
+    _guard("report_revision_identity", "report_revisions", "UPDATE OF id, report_id, version, draft_content, recorded_at")
+    _guard("report_approval_content", "report_revisions",
+           "UPDATE OF approved_content, approved_sha256, approved_at", "OLD.approved_at IS NOT NULL")
+    _guard("report_approval_no_reopen", "report_revisions", "UPDATE OF state",
+           "OLD.state = 'ARCHIVED' AND NEW.state <> OLD.state")
+    _guard("report_approval_artifact", "report_revisions", "UPDATE OF artifact_ref",
+           "OLD.artifact_ref IS NOT NULL AND NEW.artifact_ref IS NOT OLD.artifact_ref")
+    _guard("report_revision_no_delete", "report_revisions", "DELETE")
+    for table in REPORT_LINKS:
+        _guard(f"{table}_no_update", table, "UPDATE")
+        _guard(f"{table}_no_delete", table, "DELETE")
+        _guard(f"{table}_approval_freeze", table, "INSERT",
+               "EXISTS (SELECT 1 FROM report_revisions "
+               "WHERE id = NEW.revision_id AND approved_at IS NOT NULL)")
+
+
+def upgrade():
+    # ### commands auto generated by Alembic - please adjust! ###
+    op.create_table('audit_events',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('event_type', sa.String(length=100), nullable=False),
+        sa.Column('entity_type', sa.String(length=100), nullable=False),
+        sa.Column('entity_identifier', sa.String(length=120), nullable=True),
+        sa.Column('timestamp', sa.DateTime(), nullable=False),
+        sa.Column('outcome', sa.String(length=80), nullable=False),
+        sa.Column('details', sa.JSON(), nullable=False),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_audit_events'))
+    )
+    op.create_index(op.f('ix_audit_events_timestamp'), 'audit_events', ['timestamp'], unique=False)
+    op.create_table('projects',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('external_id', sa.String(length=120), nullable=False),
+        sa.Column('name', sa.Text(), nullable=False),
+        sa.Column('district', sa.Text(), nullable=True),
+        sa.Column('created_at', sa.DateTime(), nullable=False),
+        sa.Column('updated_at', sa.DateTime(), nullable=False),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_projects')),
+        sa.UniqueConstraint('external_id', name=op.f('uq_projects_external_id'))
+    )
+    op.create_table('reports',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('review_date', sa.Date(), nullable=False),
+        sa.Column('created_at', sa.DateTime(), nullable=False),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_reports'))
+    )
+    op.create_table('source_documents',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('document_type', sa.Enum('REGISTER_CSV', 'INSPECTION_PDF', name='document_type', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('original_filename', sa.Text(), nullable=False),
+        sa.Column('storage_ref', sa.Text(), nullable=False),
+        sa.Column('sha256', sa.String(length=64), nullable=False),
+        sa.Column('size_bytes', sa.BigInteger(), nullable=False),
+        sa.Column('page_count', sa.Integer(), nullable=True),
+        sa.Column('processing_status', sa.Enum('PENDING', 'PROCESSING', 'SUCCEEDED', 'FAILED', 'REJECTED', 'DUPLICATE', name='processing_status', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('created_at', sa.DateTime(), nullable=False),
+        sa.CheckConstraint("(document_type = 'REGISTER_CSV' AND page_count IS NULL) OR (document_type = 'INSPECTION_PDF' AND (page_count IS NULL OR page_count >= 1))", name=op.f('ck_source_documents_page_count_by_type')),
+        sa.CheckConstraint('length(sha256) = 64 AND sha256 = lower(sha256)', name=op.f('ck_source_documents_sha256')),
+        sa.CheckConstraint('size_bytes >= 0', name=op.f('ck_source_documents_size_nonnegative')),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_source_documents')),
+        sa.UniqueConstraint('id', 'document_type', name='uq_document_type_scope'),
+        sa.UniqueConstraint('sha256', name=op.f('uq_source_documents_sha256')),
+        sa.UniqueConstraint('storage_ref', name=op.f('uq_source_documents_storage_ref'))
+    )
+    op.create_table('milestones',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('external_id', sa.String(length=120), nullable=False),
+        sa.Column('project_id', sa.Integer(), nullable=False),
+        sa.Column('created_at', sa.DateTime(), nullable=False),
+        sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_milestones_project_id_projects')),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_milestones')),
+        sa.UniqueConstraint('external_id', name=op.f('uq_milestones_external_id')),
+        sa.UniqueConstraint('id', 'project_id', name='uq_milestone_scope')
+    )
+    op.create_index(op.f('ix_milestones_project_id'), 'milestones', ['project_id'], unique=False)
+    op.create_table('report_revisions',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('report_id', sa.Integer(), nullable=False),
+        sa.Column('version', sa.Integer(), nullable=False),
+        sa.Column('state', sa.Enum('DRAFT', 'APPROVED', 'ARCHIVED', name='state', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('draft_content', sa.Text(), nullable=False),
+        sa.Column('approved_content', sa.Text(), nullable=True),
+        sa.Column('approved_sha256', sa.String(length=64), nullable=True),
+        sa.Column('approved_at', sa.DateTime(), nullable=True),
+        sa.Column('artifact_ref', sa.Text(), nullable=True),
+        sa.Column('recorded_at', sa.DateTime(), nullable=False),
+        sa.CheckConstraint("(approved_content IS NULL AND approved_at IS NULL AND approved_sha256 IS NULL AND artifact_ref IS NULL AND state IN ('DRAFT', 'ARCHIVED')) OR (approved_content IS NOT NULL AND approved_at IS NOT NULL AND approved_sha256 IS NOT NULL AND length(approved_sha256) = 64 AND state IN ('APPROVED', 'ARCHIVED'))", name=op.f('ck_report_revisions_approval_snapshot')),
+        sa.CheckConstraint('version >= 1', name=op.f('ck_report_revisions_version_positive')),
+        sa.ForeignKeyConstraint(['report_id'], ['reports.id'], name=op.f('fk_report_revisions_report_id_reports')),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_report_revisions')),
+        sa.UniqueConstraint('report_id', 'version', name='uq_report_revision')
+    )
+    op.create_table('source_evidence',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('document_id', sa.Integer(), nullable=False),
+        sa.Column('document_type', sa.Enum('REGISTER_CSV', 'INSPECTION_PDF', name='document_type', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('evidence_type', sa.Enum('CSV_ROW', 'PDF_PAGE', name='evidence_type', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('ordinal', sa.Integer(), nullable=False),
+        sa.Column('row_values', sa.JSON(none_as_null=True), nullable=True),
+        sa.Column('page_text', sa.Text(), nullable=True),
+        sa.Column('content_sha256', sa.String(length=64), nullable=True),
+        sa.Column('source_date', sa.Date(), nullable=True),
+        sa.Column('validation_status', sa.Enum('PENDING', 'VERIFIED', 'REJECTED', name='validation_status', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('recorded_at', sa.DateTime(), nullable=False),
+        sa.CheckConstraint("(evidence_type = 'CSV_ROW' AND document_type = 'REGISTER_CSV' AND row_values IS NOT NULL AND page_text IS NULL) OR (evidence_type = 'PDF_PAGE' AND document_type = 'INSPECTION_PDF' AND row_values IS NULL AND page_text IS NOT NULL)", name=op.f('ck_source_evidence_type_and_payload')),
+        sa.CheckConstraint('content_sha256 IS NULL OR length(content_sha256) = 64', name=op.f('ck_source_evidence_content_sha256')),
+        sa.CheckConstraint('ordinal >= 1 AND ordinal = CAST(ordinal AS INTEGER)', name=op.f('ck_source_evidence_ordinal_positive')),
+        sa.ForeignKeyConstraint(['document_id', 'document_type'], ['source_documents.id', 'source_documents.document_type'], name=op.f('fk_source_evidence_document_id_source_documents')),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_source_evidence')),
+        sa.UniqueConstraint('document_id', 'ordinal', name='uq_source_evidence_location')
+    )
+    op.create_table('source_imports',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('document_id', sa.Integer(), nullable=True),
+        sa.Column('version', sa.Integer(), nullable=False),
+        sa.Column('status', sa.Enum('PENDING', 'PROCESSING', 'SUCCEEDED', 'FAILED', 'REJECTED', 'DUPLICATE', name='status', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('imported_at', sa.DateTime(), nullable=False),
+        sa.Column('detail', sa.Text(), nullable=True),
+        sa.CheckConstraint("document_id IS NOT NULL OR status IN ('FAILED', 'REJECTED')", name=op.f('ck_source_imports_document_required')),
+        sa.CheckConstraint('version >= 1', name=op.f('ck_source_imports_version_positive')),
+        sa.ForeignKeyConstraint(['document_id'], ['source_documents.id'], name=op.f('fk_source_imports_document_id_source_documents')),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_source_imports')),
+        sa.UniqueConstraint('document_id', 'version', name='uq_import_document_version')
+    )
+    op.create_table('blockers',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('project_id', sa.Integer(), nullable=False),
+        sa.Column('milestone_id', sa.Integer(), nullable=False),
+        sa.Column('description', sa.Text(), nullable=False),
+        sa.Column('created_at', sa.DateTime(), nullable=False),
+        sa.ForeignKeyConstraint(['milestone_id', 'project_id'], ['milestones.id', 'milestones.project_id'], name=op.f('fk_blockers_milestone_id_milestones')),
+        sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_blockers_project_id_projects')),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_blockers')),
+        sa.UniqueConstraint('id', 'project_id', 'milestone_id', name='uq_blocker_scope')
+    )
+    op.create_index('ix_blockers_scope', 'blockers', ['project_id', 'milestone_id'], unique=False)
+    op.create_table('evidence_associations',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('evidence_id', sa.Integer(), nullable=False),
+        sa.Column('project_id', sa.Integer(), nullable=False),
+        sa.Column('milestone_id', sa.Integer(), nullable=True),
+        sa.Column('status', sa.Enum('UNVERIFIED', 'AMBIGUOUS', 'VERIFIED', name='status', native_enum=False, create_constraint=True), nullable=False),
+        sa.ForeignKeyConstraint(['evidence_id'], ['source_evidence.id'], name=op.f('fk_evidence_associations_evidence_id_source_evidence')),
+        sa.ForeignKeyConstraint(['milestone_id', 'project_id'], ['milestones.id', 'milestones.project_id'], name=op.f('fk_evidence_associations_milestone_id_milestones')),
+        sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_evidence_associations_project_id_projects')),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_evidence_associations')),
+        sa.UniqueConstraint('evidence_id', 'project_id', 'milestone_id', name='uq_evidence_scope')
+    )
+    op.create_index('ix_evidence_scope_project_milestone', 'evidence_associations', ['project_id', 'milestone_id', 'status'], unique=False)
+    op.create_index('uq_evidence_project_only', 'evidence_associations', ['evidence_id', 'project_id'], unique=True, sqlite_where=sa.text('milestone_id IS NULL'), postgresql_where=sa.text('milestone_id IS NULL'))
+    op.create_table('milestone_register_snapshots',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('milestone_id', sa.Integer(), nullable=False),
+        sa.Column('import_id', sa.Integer(), nullable=False),
+        sa.Column('source_evidence_id', sa.Integer(), nullable=False),
+        sa.Column('original_description', sa.Text(), nullable=False),
+        sa.Column('normalized_description', sa.Text(), nullable=True),
+        sa.Column('milestone_type', sa.String(length=80), nullable=True),
+        sa.Column('planned_due_date', sa.Date(), nullable=True),
+        sa.Column('register_status', sa.Enum('GREEN', 'AMBER', 'RED', 'UNKNOWN', name='register_status', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('owner_role', sa.Text(), nullable=True),
+        sa.Column('source_effective_date', sa.Date(), nullable=False),
+        sa.Column('revised_deadline', sa.Date(), nullable=True),
+        sa.Column('revision_evidence_id', sa.Integer(), nullable=True),
+        sa.Column('completed_on', sa.Date(), nullable=True),
+        sa.Column('completion_evidence_id', sa.Integer(), nullable=True),
+        sa.Column('recorded_at', sa.DateTime(), nullable=False),
+        sa.CheckConstraint('(revised_deadline IS NULL) = (revision_evidence_id IS NULL) AND (completed_on IS NULL) = (completion_evidence_id IS NULL)', name=op.f('ck_milestone_register_snapshots_date_provenance')),
+        sa.ForeignKeyConstraint(['completion_evidence_id'], ['source_evidence.id'], name=op.f('fk_milestone_register_snapshots_completion_evidence_id_source_evidence')),
+        sa.ForeignKeyConstraint(['import_id'], ['source_imports.id'], name=op.f('fk_milestone_register_snapshots_import_id_source_imports')),
+        sa.ForeignKeyConstraint(['milestone_id'], ['milestones.id'], name=op.f('fk_milestone_register_snapshots_milestone_id_milestones')),
+        sa.ForeignKeyConstraint(['revision_evidence_id'], ['source_evidence.id'], name=op.f('fk_milestone_register_snapshots_revision_evidence_id_source_evidence')),
+        sa.ForeignKeyConstraint(['source_evidence_id'], ['source_evidence.id'], name=op.f('fk_milestone_register_snapshots_source_evidence_id_source_evidence')),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_milestone_register_snapshots')),
+        sa.UniqueConstraint('id', 'milestone_id', name='uq_register_snapshot_scope'),
+        sa.UniqueConstraint('milestone_id', 'source_effective_date', 'import_id', name='uq_milestone_version')
+    )
+    op.create_table('project_financial_snapshots',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('project_id', sa.Integer(), nullable=False),
+        sa.Column('import_id', sa.Integer(), nullable=False),
+        sa.Column('source_effective_date', sa.Date(), nullable=False),
+        sa.Column('approved_rupees', sa.BigInteger(), nullable=True),
+        sa.Column('spent_rupees', sa.BigInteger(), nullable=True),
+        sa.Column('recorded_at', sa.DateTime(), nullable=False),
+        sa.CheckConstraint('approved_rupees IS NULL OR (approved_rupees >= 0 AND approved_rupees = CAST(approved_rupees AS BIGINT))', name=op.f('ck_project_financial_snapshots_approved_nonnegative')),
+        sa.CheckConstraint('spent_rupees IS NULL OR (spent_rupees >= 0 AND spent_rupees = CAST(spent_rupees AS BIGINT))', name=op.f('ck_project_financial_snapshots_spent_nonnegative')),
+        sa.ForeignKeyConstraint(['import_id'], ['source_imports.id'], name=op.f('fk_project_financial_snapshots_import_id_source_imports')),
+        sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_project_financial_snapshots_project_id_projects')),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_project_financial_snapshots')),
+        sa.UniqueConstraint('project_id', 'source_effective_date', 'import_id', name='uq_financial_version')
+    )
+    op.create_table('report_evidence',
+        sa.Column('revision_id', sa.Integer(), nullable=False),
+        sa.Column('evidence_id', sa.Integer(), nullable=False),
+        sa.Column('role', sa.Enum('REGISTER_STATUS', 'DEADLINE', 'BLOCKER_OPEN', 'BLOCKER_RESOLUTION', 'FINANCIAL_VALUE', 'RESPONSIBLE_OWNER', 'SUPPORTING_CONTEXT', name='role', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('excerpt', sa.Text(), nullable=True),
+        sa.ForeignKeyConstraint(['evidence_id'], ['source_evidence.id'], name=op.f('fk_report_evidence_evidence_id_source_evidence')),
+        sa.ForeignKeyConstraint(['revision_id'], ['report_revisions.id'], name=op.f('fk_report_evidence_revision_id_report_revisions')),
+        sa.PrimaryKeyConstraint('revision_id', 'evidence_id', 'role', name=op.f('pk_report_evidence'))
+    )
+    op.create_table('report_projects',
+        sa.Column('revision_id', sa.Integer(), nullable=False),
+        sa.Column('project_id', sa.Integer(), nullable=False),
+        sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_report_projects_project_id_projects')),
+        sa.ForeignKeyConstraint(['revision_id'], ['report_revisions.id'], name=op.f('fk_report_projects_revision_id_report_revisions')),
+        sa.PrimaryKeyConstraint('revision_id', 'project_id', name=op.f('pk_report_projects'))
+    )
+    op.create_table('blocker_events',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('blocker_id', sa.Integer(), nullable=True),
+        sa.Column('project_id', sa.Integer(), nullable=True),
+        sa.Column('milestone_id', sa.Integer(), nullable=True),
+        sa.Column('classification', sa.Enum('OPEN', 'RESOLVED', 'POTENTIAL_CONCERN', 'NO_BLOCKER', 'UNKNOWN', name='classification', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('source_effective_date', sa.Date(), nullable=True),
+        sa.Column('source_evidence_id', sa.Integer(), nullable=False),
+        sa.Column('supporting_excerpt', sa.Text(), nullable=False),
+        sa.Column('extraction_model', sa.String(length=160), nullable=True),
+        sa.Column('validation_status', sa.Enum('PENDING', 'VERIFIED', 'REJECTED', name='validation_status', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('association_status', sa.Enum('UNVERIFIED', 'AMBIGUOUS', 'VERIFIED', name='association_status', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('recorded_at', sa.DateTime(), nullable=False),
+        sa.CheckConstraint("association_status <> 'VERIFIED' OR (project_id IS NOT NULL AND milestone_id IS NOT NULL)", name=op.f('ck_blocker_events_verified_scope')),
+        sa.CheckConstraint("blocker_id IS NULL OR (project_id IS NOT NULL AND milestone_id IS NOT NULL AND association_status = 'VERIFIED')", name=op.f('ck_blocker_events_blocker_scope')),
+        sa.CheckConstraint("classification NOT IN ('OPEN', 'RESOLVED') OR validation_status <> 'VERIFIED' OR association_status <> 'VERIFIED' OR blocker_id IS NOT NULL", name=op.f('ck_blocker_events_verified_transition')),
+        sa.CheckConstraint('milestone_id IS NULL OR project_id IS NOT NULL', name=op.f('ck_blocker_events_milestone_scope')),
+        sa.ForeignKeyConstraint(['blocker_id', 'project_id', 'milestone_id'], ['blockers.id', 'blockers.project_id', 'blockers.milestone_id'], name=op.f('fk_blocker_events_blocker_id_blockers')),
+        sa.ForeignKeyConstraint(['milestone_id', 'project_id'], ['milestones.id', 'milestones.project_id'], name=op.f('fk_blocker_events_milestone_id_milestones')),
+        sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_blocker_events_project_id_projects')),
+        sa.ForeignKeyConstraint(['source_evidence_id'], ['source_evidence.id'], name=op.f('fk_blocker_events_source_evidence_id_source_evidence')),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_blocker_events'))
+    )
+    op.create_index('ix_blocker_events_history', 'blocker_events', ['blocker_id', 'source_effective_date'], unique=False)
+    op.create_index('ix_blocker_events_milestone_history', 'blocker_events', ['project_id', 'milestone_id', 'source_effective_date'], unique=False)
+    op.create_table('financial_evidence',
+        sa.Column('snapshot_id', sa.Integer(), nullable=False),
+        sa.Column('evidence_id', sa.Integer(), nullable=False),
+        sa.ForeignKeyConstraint(['evidence_id'], ['source_evidence.id'], name=op.f('fk_financial_evidence_evidence_id_source_evidence')),
+        sa.ForeignKeyConstraint(['snapshot_id'], ['project_financial_snapshots.id'], name=op.f('fk_financial_evidence_snapshot_id_project_financial_snapshots')),
+        sa.PrimaryKeyConstraint('snapshot_id', 'evidence_id', name=op.f('pk_financial_evidence'))
+    )
+    op.create_table('risk_alerts',
+        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('project_id', sa.Integer(), nullable=False),
+        sa.Column('milestone_id', sa.Integer(), nullable=True),
+        sa.Column('blocker_id', sa.Integer(), nullable=True),
+        sa.Column('register_snapshot_id', sa.Integer(), nullable=True),
+        sa.Column('classification', sa.Enum('HIDDEN_HANDOVER_RISK', 'OTHER_HANDOVER_RISK', 'FINANCIAL_ANOMALY', 'OVERDUE_MILESTONE', 'UNVERIFIED_EVIDENCE', name='classification', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('severity', sa.String(length=40), nullable=True),
+        sa.Column('deadline', sa.Date(), nullable=True),
+        sa.Column('days_remaining', sa.Integer(), nullable=True),
+        sa.Column('explanation', sa.Text(), nullable=False),
+        sa.Column('follow_up', sa.Text(), nullable=True),
+        sa.Column('owner_role', sa.Text(), nullable=True),
+        sa.Column('review_date', sa.Date(), nullable=False),
+        sa.Column('rule_version', sa.String(length=80), nullable=False),
+        sa.Column('evaluated_at', sa.DateTime(), nullable=False),
+        sa.Column('state', sa.Enum('ACTIVE', 'SUPERSEDED', 'CLOSED', name='state', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('context_key', sa.String(length=64), nullable=False),
+        sa.Column('revision', sa.Integer(), nullable=False),
+        sa.CheckConstraint("classification NOT IN ('HIDDEN_HANDOVER_RISK', 'OTHER_HANDOVER_RISK') OR (blocker_id IS NOT NULL AND deadline IS NOT NULL AND days_remaining IS NOT NULL AND register_snapshot_id IS NOT NULL)", name=op.f('ck_risk_alerts_handover_support')),
+        sa.CheckConstraint('milestone_id IS NOT NULL OR (blocker_id IS NULL AND register_snapshot_id IS NULL)', name=op.f('ck_risk_alerts_require_milestone_scope')),
+        sa.CheckConstraint('revision >= 1', name=op.f('ck_risk_alerts_revision_positive')),
+        sa.ForeignKeyConstraint(['blocker_id', 'project_id', 'milestone_id'], ['blockers.id', 'blockers.project_id', 'blockers.milestone_id'], name=op.f('fk_risk_alerts_blocker_id_blockers')),
+        sa.ForeignKeyConstraint(['milestone_id', 'project_id'], ['milestones.id', 'milestones.project_id'], name=op.f('fk_risk_alerts_milestone_id_milestones')),
+        sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_risk_alerts_project_id_projects')),
+        sa.ForeignKeyConstraint(['register_snapshot_id', 'milestone_id'], ['milestone_register_snapshots.id', 'milestone_register_snapshots.milestone_id'], name=op.f('fk_risk_alerts_register_snapshot_id_milestone_register_snapshots')),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_risk_alerts')),
+        sa.UniqueConstraint('context_key', 'revision', name='uq_alert_revision')
+    )
+    op.create_index('ix_risk_alerts_review_classification', 'risk_alerts', ['review_date', 'classification'], unique=False)
+    op.create_index('ix_risk_alerts_scope', 'risk_alerts', ['project_id', 'milestone_id'], unique=False)
+    op.create_index('uq_alert_active_context', 'risk_alerts', ['context_key'], unique=True, sqlite_where=sa.text("state = 'ACTIVE'"), postgresql_where=sa.text("state = 'ACTIVE'"))
+    op.create_table('blocker_event_evidence',
+        sa.Column('event_id', sa.Integer(), nullable=False),
+        sa.Column('evidence_id', sa.Integer(), nullable=False),
+        sa.Column('role', sa.Enum('REGISTER_STATUS', 'DEADLINE', 'BLOCKER_OPEN', 'BLOCKER_RESOLUTION', 'FINANCIAL_VALUE', 'RESPONSIBLE_OWNER', 'SUPPORTING_CONTEXT', name='role', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('excerpt', sa.Text(), nullable=True),
+        sa.ForeignKeyConstraint(['event_id'], ['blocker_events.id'], name=op.f('fk_blocker_event_evidence_event_id_blocker_events')),
+        sa.ForeignKeyConstraint(['evidence_id'], ['source_evidence.id'], name=op.f('fk_blocker_event_evidence_evidence_id_source_evidence')),
+        sa.PrimaryKeyConstraint('event_id', 'evidence_id', 'role', name=op.f('pk_blocker_event_evidence'))
+    )
+    op.create_table('report_alerts',
+        sa.Column('revision_id', sa.Integer(), nullable=False),
+        sa.Column('alert_id', sa.Integer(), nullable=False),
+        sa.ForeignKeyConstraint(['alert_id'], ['risk_alerts.id'], name=op.f('fk_report_alerts_alert_id_risk_alerts')),
+        sa.ForeignKeyConstraint(['revision_id'], ['report_revisions.id'], name=op.f('fk_report_alerts_revision_id_report_revisions')),
+        sa.PrimaryKeyConstraint('revision_id', 'alert_id', name=op.f('pk_report_alerts'))
+    )
+    op.create_table('risk_alert_evidence',
+        sa.Column('alert_id', sa.Integer(), nullable=False),
+        sa.Column('evidence_id', sa.Integer(), nullable=False),
+        sa.Column('role', sa.Enum('REGISTER_STATUS', 'DEADLINE', 'BLOCKER_OPEN', 'BLOCKER_RESOLUTION', 'FINANCIAL_VALUE', 'RESPONSIBLE_OWNER', 'SUPPORTING_CONTEXT', name='role', native_enum=False, create_constraint=True), nullable=False),
+        sa.Column('excerpt', sa.Text(), nullable=True),
+        sa.ForeignKeyConstraint(['alert_id'], ['risk_alerts.id'], name=op.f('fk_risk_alert_evidence_alert_id_risk_alerts')),
+        sa.ForeignKeyConstraint(['evidence_id'], ['source_evidence.id'], name=op.f('fk_risk_alert_evidence_evidence_id_source_evidence')),
+        sa.PrimaryKeyConstraint('alert_id', 'evidence_id', 'role', name=op.f('pk_risk_alert_evidence'))
+    )
+    _install_integrity_guards()
+
+
+def downgrade():
+    # SQLite drops each table's triggers with the table.
+    op.drop_table('risk_alert_evidence')
+    op.drop_table('report_alerts')
+    op.drop_table('blocker_event_evidence')
+    op.drop_index('uq_alert_active_context', table_name='risk_alerts', sqlite_where=sa.text("state = 'ACTIVE'"), postgresql_where=sa.text("state = 'ACTIVE'"))
+    op.drop_index('ix_risk_alerts_scope', table_name='risk_alerts')
+    op.drop_index('ix_risk_alerts_review_classification', table_name='risk_alerts')
+    op.drop_table('risk_alerts')
+    op.drop_table('financial_evidence')
+    op.drop_index('ix_blocker_events_milestone_history', table_name='blocker_events')
+    op.drop_index('ix_blocker_events_history', table_name='blocker_events')
+    op.drop_table('blocker_events')
+    op.drop_table('report_projects')
+    op.drop_table('report_evidence')
+    op.drop_table('project_financial_snapshots')
+    op.drop_table('milestone_register_snapshots')
+    op.drop_index('uq_evidence_project_only', table_name='evidence_associations', sqlite_where=sa.text('milestone_id IS NULL'), postgresql_where=sa.text('milestone_id IS NULL'))
+    op.drop_index('ix_evidence_scope_project_milestone', table_name='evidence_associations')
+    op.drop_table('evidence_associations')
+    op.drop_index('ix_blockers_scope', table_name='blockers')
+    op.drop_table('blockers')
+    op.drop_table('source_imports')
+    op.drop_table('source_evidence')
+    op.drop_table('report_revisions')
+    op.drop_index(op.f('ix_milestones_project_id'), table_name='milestones')
+    op.drop_table('milestones')
+    op.drop_table('source_documents')
+    op.drop_table('reports')
+    op.drop_table('projects')
+    op.drop_index(op.f('ix_audit_events_timestamp'), table_name='audit_events')
+    op.drop_table('audit_events')
+    # ### end Alembic commands ###

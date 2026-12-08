@@ -1,0 +1,1 @@
+"""External officer messaging adapters."""

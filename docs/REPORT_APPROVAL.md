@@ -1,0 +1,11 @@
+# Report approval and artifact recovery
+
+Each brief has a stable ID and immutable draft revisions. Saving action choices or officer commentary creates a new revision. Its SHA-256 identifies the data reviewed. The previous draft remains visible in history. Switching the review date starts another brief.
+
+Approval requires an explicit checkbox and a self-declared approver label. Report writes are loopback-only and use the local operator token when configured. The label records the local demonstration action. Production use requires authenticated roles, authorization, stronger audit controls and departmental policy integration.
+
+The exact latest draft and expected SHA-256 must match. Within one SQLite writer transaction, the service checks published monitoring freshness, rebuilds the factual and source snapshot, compares the findings and relation links, and verifies one-page layout eligibility. A changed source or monitoring revision requires a refreshed draft. The conservative check can also require refresh after unrelated changes. The approval state, immutable approved content, UTC time and audit record commit together. A replay of the same successful approval returns the existing outcome.
+
+Export is a separate action. It renders only the approved snapshot and recorded approval metadata. The renderer uses invariant PDF serialization. The service writes a temporary file and atomically replaces a controlled digest-keyed filename before recording the artifact reference and audit. A file left after an interrupted commit stays inaccessible until its matching reference is recorded. Missing or damaged artifacts can be rendered again from the same snapshot. If the renderer produces a different digest for an already recorded artifact, the service exposes an explicit integrity error. Preserve published artifacts when upgrading the renderer.
+
+Draft previews display the draft state and freshness warning. Only approved revisions with a verified artifact can be downloaded as approved PDFs. Previous approvals and artifacts remain available through the saved revision history when a later draft is created. [Report generation](REPORT_GENERATION.md) · [Reports UI and verification](REPORTS_UI.md)

@@ -1,0 +1,43 @@
+services:
+  backend:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      BACKEND_HOST: 0.0.0.0
+      BACKEND_PORT: 8000
+      STORAGE_ROOT: /workspace/storage
+      DATABASE_URL: sqlite:////workspace/storage/database/paryatandrishti.db
+      CHROMA_PERSIST_DIRECTORY: /workspace/storage/vector_index
+      DOCUMENT_STORAGE_DIRECTORY: /workspace/storage/documents
+      REPORT_STORAGE_DIRECTORY: /workspace/storage/reports
+      MODEL_CACHE_DIRECTORY: /workspace/storage/model_cache
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      HF_HOME: /workspace/storage/model_cache/huggingface
+      HF_HUB_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - runtime:/workspace/storage
+      - model_cache:/workspace/storage/model_cache
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000'+__import__('os').getenv('API_PREFIX','/api/v1')+'/health/ready', timeout=5).close()"]
+      interval: 20s
+      timeout: 6s
+      retries: 3
+  frontend:
+    build: ./frontend
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/api/v1}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+volumes:
+  runtime:
+  model_cache:

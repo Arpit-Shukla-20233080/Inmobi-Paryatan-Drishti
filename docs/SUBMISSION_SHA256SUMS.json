@@ -1,0 +1,91 @@
+{
+  "algorithm": "SHA-256",
+  "generated_utc": "2026-12-02T18:09:53Z",
+  "files": [
+    {
+      "path": "submission/01_Brief.pdf",
+      "size_bytes": 34492,
+      "sha256": "532a6c8d88b87064d27373a52617d08ffb742e163d15c32fbf01b75ed52ec65b"
+    },
+    {
+      "path": "submission/02_Sample_Data/expected_flags.csv",
+      "size_bytes": 2652,
+      "sha256": "1ae9f68aeab089da3098880e2228642a3a84f0f0f77957139b55a575afe597c5"
+    },
+    {
+      "path": "submission/02_Sample_Data/inspections/AYO-01_inspection.pdf",
+      "size_bytes": 2007,
+      "sha256": "e054cc161a89b557191997f4f8591e49dbff968880fe648801e23fed7fedc3f6"
+    },
+    {
+      "path": "submission/02_Sample_Data/inspections/AYO-02_inspection.pdf",
+      "size_bytes": 2022,
+      "sha256": "9883071e8bddf229bb1c1a88550a80dab95b29652d1550353c7cee1f72147540"
+    },
+    {
+      "path": "submission/02_Sample_Data/inspections/AYO-03_inspection.pdf",
+      "size_bytes": 2025,
+      "sha256": "2265c488c3c2d91152c470f40052fbc6ac66ee989da9456f7df0ecdddcdb04b7"
+    },
+    {
+      "path": "submission/02_Sample_Data/inspections/BUN-01_inspection.pdf",
+      "size_bytes": 2005,
+      "sha256": "9d2a35b1cd0e48815780f0e93a5d123fd3485b2fa91b72836663c2283acd9843"
+    },
+    {
+      "path": "submission/02_Sample_Data/inspections/BUN-02_inspection.pdf",
+      "size_bytes": 2023,
+      "sha256": "94183e4a4cbe3a6e3bf9165adcdd57e471a0f065fa7db95d151b33cdc548b509"
+    },
+    {
+      "path": "submission/02_Sample_Data/inspections/VAR-01_inspection.pdf",
+      "size_bytes": 2978,
+      "sha256": "362e1e30ffca56725e57461608809bdc85a574d94ff7d0add5140d3ca0a2fe2b"
+    },
+    {
+      "path": "submission/02_Sample_Data/inspections/VAR-02_inspection.pdf",
+      "size_bytes": 2039,
+      "sha256": "7f68257cbb7d42a7b2b48857ea5cb7d4206186cea5385e2a41b20dd6f6c7a2c6"
+    },
+    {
+      "path": "submission/02_Sample_Data/inspections/VAR-03_inspection.pdf",
+      "size_bytes": 2027,
+      "sha256": "38c3472e23f4030f8d13ab4221942b057ec5927f8977868b335fabd8b95442b2"
+    },
+    {
+      "path": "submission/02_Sample_Data/inspections/VAR-04_inspection.pdf",
+      "size_bytes": 2004,
+      "sha256": "01706fdc17c00eb1480acfb12efc510f73b7f18bafb049e9f649587380c2d84e"
+    },
+    {
+      "path": "submission/02_Sample_Data/inspections/VAR-05_inspection.pdf",
+      "size_bytes": 2022,
+      "sha256": "d80e8118e000b1d8fa1834bba1d94d32bf1eadbf2242f521be99fe85fcff4858"
+    },
+    {
+      "path": "submission/02_Sample_Data/inspections/VAR-06_inspection.pdf",
+      "size_bytes": 2008,
+      "sha256": "4a441c338967607b6ef8aba9c2c6962079071ed52ba07db3744c5746ca3b31b1"
+    },
+    {
+      "path": "submission/02_Sample_Data/inspections/VAR-07_inspection.pdf",
+      "size_bytes": 3035,
+      "sha256": "2fc750804ba4442c8f0aafcd715b94fab6cb173754ff2718eecd2189d159e34b"
+    },
+    {
+      "path": "submission/02_Sample_Data/register.csv",
+      "size_bytes": 3391,
+      "sha256": "f67cba6de03adf41cd81ac8912e3162d7cb16d0bcdc552d8e842379602e2152c"
+    },
+    {
+      "path": "submission/03_Eval_Questions.pdf",
+      "size_bytes": 8273,
+      "sha256": "2fba75c9a52e52fb51db24045479961747fe4e92709d75e5fb984b151b88fd37"
+    },
+    {
+      "path": "submission/04_Sample_Output/VAR-07_review_brief.pdf",
+      "size_bytes": 2561,
+      "sha256": "fbd04e868bf7f277d677cdf75ea24d4a3d5bc3ae29d14bb385bd4162c02a7593"
+    }
+  ]
+}
