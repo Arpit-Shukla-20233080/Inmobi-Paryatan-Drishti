@@ -119,3 +119,9 @@ Use the existing `X-Operator-Token` header for C9, C10, C12 and C13. All mutatin
 ## Ownership and verification
 
 Amit and Arpit review changes to this shared boundary. For an across-layer change, run the mocked frontend tests and the disposable V2 browser sequence with operator confirmation. [Team workflow](../CONTRIBUTING.md) · [Live verification](BACKEND_INTELLIGENCE_VERIFICATION.md#live-browser-check)
+
+## Authenticated officer operations
+
+Migration 0009 adds an opt-in, authenticated officer API for dated audits, evidence, typed field intake, case history, officer inbox, metric answers and revision-specific briefs. The prefix is `/api/v1/officer`. In officer mode the shared operator capability is reserved for legacy administrative access. The mobile polling adapter uses the same case and intake services. [Endpoints, authorization and examples](OFFICER_BACKEND.md#http-and-data-contracts)
+
+Officer draft responses include `project` and a localized `clarifications` object keyed by missing field. The optional `fields.reported_amount_rupees` accepts a nonnegative whole-rupee JSON integer up to 9,007,199,254,740,991. Older drafts can omit the field. An officer inbox rechecks the recorded assignment against the current category and jurisdiction before returning each dated item. [Tested UI endpoints and response fields](OFFICER_ACCEPTANCE.md#ui-integration)

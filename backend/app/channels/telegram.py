@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from dotenv import dotenv_values
+from sqlalchemy.exc import OperationalError
 
 from app.core.config import ROOT
 
@@ -31,7 +32,7 @@ async def dispatch(client, telegram, update, operator, backend, frontend, chats)
     message = update.get("message",{})
     chat = str(message.get("chat",{}).get("id",""))
     raw = message.get("text")
-    if not chat or not raw or (chats and chat not in chats):
+    if not chat or not raw or chat not in chats:
         return
     user = message.get("from",{})
     if len(raw)>900:
@@ -54,8 +55,7 @@ async def dispatch(client, telegram, update, operator, backend, frontend, chats)
         raise RuntimeError("Telegram did not acknowledge the reply")
 
 
-async def run():
-    token,operator,backend,frontend,chats = config()
+async def poll(token, handle_update, *, drain=None):
     # Telegram requires its bot token in the API path. Suppress URL-level diagnostics.
     for name in ("httpx","httpcore"):
         logging.getLogger(name).setLevel(logging.CRITICAL)
@@ -64,16 +64,33 @@ async def run():
     async with httpx.AsyncClient(timeout=httpx.Timeout(35,connect=5),trust_env=False,follow_redirects=False) as client:
         while True:
             try:
-                response = await client.post(telegram+"/getUpdates",json={"offset":offset,"timeout":25,"limit":20,"allowed_updates":["message"]})
+                if drain:
+                    await drain(client, telegram)
+                response = await client.post(telegram+"/getUpdates",json={"offset":offset,"timeout":3 if drain else 25,
+                                                                          "limit":20,"allowed_updates":["message"]})
                 response.raise_for_status()
                 batch = response.json()
                 if not batch.get("ok"):
                     raise RuntimeError("Polling failed")
                 for update in batch["result"]:
-                    await dispatch(client,telegram,update,operator,backend,frontend,chats)
+                    await handle_update(client,telegram,update)
                     offset = update["update_id"]+1
                 backoff = 1
-            except (httpx.HTTPError, RuntimeError, KeyError, ValueError):
+            except (httpx.HTTPError, OperationalError, RuntimeError, KeyError, ValueError):
                 print("Telegram adapter temporarily unavailable. Retrying.",file=sys.stderr)
                 await asyncio.sleep(backoff)
                 backoff = min(30,backoff*2)
+
+
+async def run():
+    from app.core.config import Settings
+    settings = Settings()
+    if settings.officer_mode:
+        from app.channels.officer_telegram import run as scoped_poll
+        return await scoped_poll(settings)
+    token,operator,backend,frontend,chats = config()
+    if not chats:
+        raise ValueError("Enroll authorized test chats before starting Telegram")
+    async def handle(client,url,update):
+        await dispatch(client,url,update,operator,backend,frontend,chats)
+    await poll(token,handle)

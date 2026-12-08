@@ -2,7 +2,7 @@
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.ai.blocker_extractor import prompt_version
 from app.models.records import EvidenceAssociation, SourceEvidence, SourceImport
@@ -47,10 +47,20 @@ def load_inputs(session, milestones, day):
     external = {m.external_id: m.id for m in milestones}
     sources, scope = [], {}
     attempts = {}
-    for row in session.scalars(eligible().order_by(SourceEvidence.id)):
-        if row.source_date and row.source_date > day:
-            continue
-        links = list(session.scalars(select(EvidenceAssociation).filter_by(evidence_id=row.id, status="VERIFIED")))
+    if not targets:
+        return data
+    associated = select(EvidenceAssociation.id).where(EvidenceAssociation.evidence_id==SourceEvidence.id,
+                                                       EvidenceAssociation.status=="VERIFIED")
+    scoped = associated.where(EvidenceAssociation.project_id.in_({m.project_id for m in milestones}))
+    candidates = eligible().where(or_(SourceEvidence.source_date.is_(None),SourceEvidence.source_date<=day),
+                                  or_(scoped.exists(), ~associated.exists()))
+    rows = list(session.scalars(candidates.order_by(SourceEvidence.id)))
+    grouped_links = defaultdict(list)
+    for link in session.scalars(select(EvidenceAssociation).where(EvidenceAssociation.status=="VERIFIED",
+            EvidenceAssociation.evidence_id.in_(candidates.with_only_columns(SourceEvidence.id))).order_by(EvidenceAssociation.id)):
+        grouped_links[link.evidence_id].append(link)
+    for row in rows:
+        links = grouped_links[row.id]
         projects = {link.project_id for link in links}
         linked = {link.milestone_id for link in links if link.milestone_id}
         mids = [mid for mid, m in targets.items() if (not projects or m.project_id in projects)
@@ -59,7 +69,7 @@ def load_inputs(session, milestones, day):
             continue
         scope[row.id] = mids
         try:
-            unit = prepare(session, row.id)
+            unit = prepare(session, row.id, eligible_row=row, verified_links=links)
             attempt = latest(session, row.id, prompt_version(unit))
         except HistoricalConflict:
             for mid in mids:

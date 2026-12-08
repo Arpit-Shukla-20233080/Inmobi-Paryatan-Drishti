@@ -231,8 +231,18 @@ class Coordinator:
 
     def publish(self,job,scope):
         service = RiskService(self.engine,self.settings)
-        results = [service.evaluate(project_id=project,review_date=job.review_date,persist=True)
-                   for project in scope["projects"]]
+        results = []
+        for project in scope["projects"]:
+            if not self.settings.officer_mode:
+                results.append(service.evaluate(project_id=project,review_date=job.review_date,persist=True))
+                continue
+            from app.services.case_policy import CasePolicy
+            with Session(service.writer) as session, session.begin():
+                outcome = service.evaluate_in_session(session,job.review_date,self.settings.risk_window_days,
+                                                      project_id=project,persist=True)
+                pid = session.scalar(select(Project.id).filter_by(external_id=project))
+                CasePolicy(session,self.settings).evaluate(job.review_date,[pid],"job/"+job.id,outcome)
+                results.append(outcome)
         return {"projects_published":len(results),"decisions":sum(len(r["decisions"]) for r in results),
                 "persistence":[r["persistence"] for r in results]}
 

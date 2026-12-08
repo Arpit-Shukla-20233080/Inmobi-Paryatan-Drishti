@@ -26,11 +26,12 @@ def eligible():
     ).exists())
 
 
-def prepare(session, evidence_id):
-    row = session.scalar(eligible().filter_by(id=evidence_id))
+def prepare(session, evidence_id, *, eligible_row=None, verified_links=None):
+    row = eligible_row if eligible_row is not None else session.scalar(eligible().filter_by(id=evidence_id))
     if row is None:
         raise ValueError("Ineligible source")
-    links = [link for link in SourceRepository(session).associations(evidence_id) if link.status == "VERIFIED"]
+    links = verified_links if verified_links is not None else [
+        link for link in SourceRepository(session).associations(evidence_id) if link.status == "VERIFIED"]
     projects = {link.project_id for link in links}
     project = session.get(Project, projects.pop()) if len(projects) == 1 else None
     candidates = {}
