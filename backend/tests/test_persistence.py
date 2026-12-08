@@ -141,7 +141,7 @@ def test_migration_upgrade_repeat_inspection_downgrade_and_reupgrade(database):
     assert inspect(engine).get_table_names() == ["alembic_version"]
     command.upgrade(config, "head")
     with engine.connect() as connection:
-        assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == "0008"
+        assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == "0009"
         assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []
         assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
         assert connection.exec_driver_sql(

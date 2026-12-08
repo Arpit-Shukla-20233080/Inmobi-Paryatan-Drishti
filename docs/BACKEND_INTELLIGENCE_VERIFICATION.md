@@ -35,7 +35,7 @@ The startup warmup is enabled by default. Check `GET /api/v1/assistant/status` f
 
 Try the Awadhi text `SYN-P0001-M03: काम चलत बा।` or the Hindi text `SYN-P0001-M03: बिजली की लाइन हटाने का काम लंबित है।`. Submit through C8, reopen by draft ID with an operator token and send that exact saved draft to C10 with confirmation. Remember the date on the original draft when following its evidence link. Channel messages that create drafts also provide the local confirmation path.
 
-For an authorized test bot place `TELEGRAM_BOT_TOKEN` and `LOCAL_OPERATOR_TOKEN` in the root `.env` or environment. `TELEGRAM_ALLOWED_CHAT_IDS` optionally restricts the adapter to comma-separated chat IDs. `BACKEND_URL` defaults to `http://127.0.0.1:8000` and `FRONTEND_BASE_URL` to `http://localhost:5173`. Both origins must use loopback. Run `& $py .\scripts\run_telegram_bot.py`. A confirmation link opens the local app on the device where it is clicked. Open it on the demo laptop with the frontend running. WhatsApp and Slack traffic uses the simulator. The adapter test uses mocked Telegram HTTP responses. The ASGI smoke tests the real inbound, reopen, confirm and feed endpoints.
+For an authorized test bot place `TELEGRAM_BOT_TOKEN` and `LOCAL_OPERATOR_TOKEN` in the root `.env` or environment. `TELEGRAM_ALLOWED_CHAT_IDS` must list the authorized test chat IDs for the legacy adapter. `BACKEND_URL` defaults to `http://127.0.0.1:8000` and `FRONTEND_BASE_URL` to `http://localhost:5173`. Both origins must use loopback. Run `& $py .\scripts\run_telegram_bot.py`. A confirmation link opens the local app on the device where it is clicked. Open it on the demo laptop with the frontend running. WhatsApp and Slack traffic uses the simulator. The adapter test uses mocked Telegram HTTP responses. The ASGI smoke tests the real inbound, reopen, confirm and feed endpoints.
 
 ## Tests
 
@@ -64,3 +64,7 @@ npm.cmd --prefix frontend run test:e2e -- live-v2.spec.js --workers=1
 ```
 
 The test changes the review date, checks dated evidence links, creates and confirms an Awadhi draft, opens its numeric evidence link, stages a Clause 44 review at the simulation date, and reads the verified firewall result. Run `officer-workspace.spec.js` against Vite for a mock-backed responsive UI check. Keep the real dataset smoke and mocked browser results distinct.
+
+## Scoped officer jury run
+
+The backend-only jury harness tests scoped filing, routing, four-level audits, restart, approved PDF stability, model outages and optional cold/warm local Q&A. It creates its own disposable copy of a migrated V2 import and leaves the source runtime available for the original smoke. [Setup, commands and results](OFFICER_BACKEND.md)

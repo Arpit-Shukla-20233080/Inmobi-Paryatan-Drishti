@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
@@ -15,6 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.ai.llm_provider import AgentLLMClient
 from app.ai.ollama_client import OllamaClient
 from app.api.agent import router as agent_router
+from app.api.operations import router as officer_router
 from app.api.intelligence import router as intelligence_router
 from app.api.system import router
 from app.api.business import router as business_router
@@ -24,6 +26,7 @@ from app.core.config import Settings
 from app.db.session import create_sqlite_engine
 from app.mcp.contracts import Failure, ToolError
 from app.models.records import ensure_agent_tables
+from app.models.operations import Officer
 from app.services.assistant_service import AssistantService
 from app.services.job_service import JobError, JobService
 from app.services.processing_coordinator import Coordinator
@@ -48,7 +51,15 @@ def create_app(settings: Settings | None = None, *, ollama_transport=None, opena
                     directory.mkdir(parents=True, exist_ok=True)
                 except OSError:
                     logger.warning("event=storage_directory_unavailable")
+            with app.state.sessions() as session:
+                installed = inspect(session.connection()).has_table(Officer.__tablename__)
+                if settings.officer_mode and not installed:
+                    raise RuntimeError("Migrate the officer database to revision 0009")
+                if installed and not settings.officer_mode and session.scalar(select(Officer.id).limit(1)):
+                    raise RuntimeError("Enrolled database requires OFFICER_MODE=true")
             slots = asyncio.Semaphore(1)
+            app.state.officer_intents = {}
+            app.state.officer_intent_lock = asyncio.Lock()
             app.state.channel_lock = asyncio.Lock()
             draft_settings = settings.model_copy(update={"max_validation_retries":0})
             ollama_draft = OllamaClient(draft_settings, transport=ollama_transport, slots=slots)
@@ -63,6 +74,8 @@ def create_app(settings: Settings | None = None, *, ollama_transport=None, opena
                 app.state.coordinator = Coordinator(app.state.jobs,client)
                 from app.services.report_workflow import Reports
                 def seed_demo():
+                    if settings.officer_mode:
+                        return
                     try:
                         Reports(app.state, "system-demo-seed").seed_demo()
                     except (SQLAlchemyError, JobError) as exc:
@@ -97,7 +110,7 @@ def create_app(settings: Settings | None = None, *, ollama_transport=None, opena
     app.state.settings = settings
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET","POST"],
-        allow_headers=["Accept","Content-Type","X-Operator-Token"],expose_headers=["X-Request-ID"]
+        allow_headers=["Accept","Content-Type","X-Operator-Token","Authorization"],expose_headers=["X-Request-ID"]
     )
     app.include_router(router, prefix=settings.api_prefix)
     app.include_router(business_router, prefix=settings.api_prefix)
@@ -105,6 +118,7 @@ def create_app(settings: Settings | None = None, *, ollama_transport=None, opena
     app.include_router(reports_router, prefix=settings.api_prefix)
     app.include_router(agent_router, prefix=settings.api_prefix)
     app.include_router(intelligence_router, prefix=settings.api_prefix)
+    app.include_router(officer_router, prefix=settings.api_prefix)
 
     @app.middleware("http")
     async def track_request(request: Request, call_next):
@@ -112,6 +126,13 @@ def create_app(settings: Settings | None = None, *, ollama_transport=None, opena
         hosts = request.headers.getlist("host")
         if len(hosts) != 1 or not LOCAL_AUTHORITY.fullmatch(hosts[0]):
             return error(request,400,"INVALID_HOST","Expected a local API host")
+        if settings.officer_mode and not request.url.path.startswith(settings.api_prefix+"/officer/"):
+            if request.url.path not in {"/openapi.json", settings.api_prefix+"/health/live", settings.api_prefix+"/health/ready"}:
+                from app.api.processing import operator
+                try:
+                    operator(request, request.headers.get("X-Operator-Token"))
+                except JobError:
+                    return error(request,403,"OFFICER_SCOPE_REQUIRED","Use the authenticated officer API")
         if request.method=="POST":
             if not request.client or request.client.host not in {"127.0.0.1","::1"}:
                 return error(request,403,"LOCAL_ACCESS_REQUIRED","A local connection is required")

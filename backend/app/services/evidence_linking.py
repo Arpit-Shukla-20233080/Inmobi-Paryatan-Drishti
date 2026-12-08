@@ -8,7 +8,7 @@ import unicodedata
 from sqlalchemy import select
 
 from app.ai.blocker_extractor import Observation, prompt_version, validate
-from app.models.records import BlockerEvent, Milestone, Project, SourceEvidence
+from app.models.records import BlockerEvent, EvidenceAssociation, Milestone, Project, SourceEvidence
 from app.repositories.register import MilestoneRepository, ProjectRepository
 from app.schemas.linking_contracts import Citation, ReviewCandidate
 from app.services.extraction_service import eligible, latest, prepare
@@ -112,9 +112,19 @@ def check_observation(session, row, unit, attempt, accepted, event):
 
 def applicable(session, *, project_id=None, milestone_id=None, prepared_sources=None):
     observations, reviews, failures = [], [], []
-    sources = prepared_sources if prepared_sources is not None else (
-        (row, prepare(session, row.id)) for row in session.scalars(eligible().order_by(SourceEvidence.id))
-    )
+    sources = prepared_sources
+    if sources is None:
+        query = eligible()
+        if project_id is not None or milestone_id is not None:
+            links = select(EvidenceAssociation.id).where(EvidenceAssociation.evidence_id==SourceEvidence.id,
+                                                         EvidenceAssociation.status=="VERIFIED")
+            if project_id is not None:
+                links = links.where(EvidenceAssociation.project_id==project_id)
+            if milestone_id is not None:
+                links = links.where(EvidenceAssociation.milestone_id==milestone_id)
+            query = query.where(links.exists())
+        sources = ((row, prepare(session, row.id, eligible_row=row))
+                   for row in session.scalars(query.order_by(SourceEvidence.id)))
     for row, unit in sources:
         if project_id is not None and unit.project_id != project_id:
             continue
