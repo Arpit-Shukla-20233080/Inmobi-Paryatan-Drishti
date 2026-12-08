@@ -126,76 +126,97 @@ def stored(session, key):
 def file_report(read, body):
     engine = read.app.engine
     with Session(engine.execution_options(sqlite_begin_immediate=True)) as session, session.begin():
-        record = stored(session,body.draft.draft_id)
-        read.day = record.review_date
-        draft = body.draft
-        if record.draft != draft.model_dump(mode="json"):
-            raise JobError("DRAFT_CHANGED",409)
-        if not body.confirm_ingest or not draft.matched_milestone_id or not draft.matched_project_id:
-            raise JobError("CONFIRMED_SCOPE_REQUIRED",422)
-        if record.filing:
-            return record.filing
-        if make_draft(session,Intake.model_validate(record.request),read.day,record.id) != draft:
-            raise JobError("DRAFT_SOURCE_CHANGED",409)
-        pid, mid = draft.matched_project_id, draft.matched_milestone_id
-        service = RiskService(engine,read.settings)
-        def alert_key(alert):
-            return (alert["project_id"],alert["milestone_id"],alert["blocker_id"],alert["classification"])
-        prior = service.evaluate_in_session(session,read.day,read.window,project_id=pid)
-        existing = {alert_key(alert) for alert in prior["alerts"]}
-        raw, canonical = draft.original_text, draft.english_canonical
-        if not canonical:
-            raise JobError("UNVERIFIED_INTERPRETATION",422)
-        text = f"Field report {record.id}\n{raw}"
-        if raw != canonical:
-            text += f"\n\nConfirmed English rendering\n{canonical}"
-        encoded = text.encode()
-        unique = sha256(encoded).hexdigest()
-        doc = SourceDocument(document_type="FIELD_REPORT",original_filename=f"field-{record.id}.txt",storage_ref=f"database/{record.id}",
-            sha256=unique,size_bytes=len(encoded),processing_status="SUCCEEDED")
-        session.add(doc)
-        session.flush()
-        provenance = dict(draft_id=record.id, channel=record.request["channel"],reporter=record.request["reporter_name"],
-                          original=raw, english_canonical=canonical,language=draft.detected_language)
-        session.add(SourceImport(document_id=doc.id,version=1,status="SUCCEEDED",detail=json.dumps(provenance,ensure_ascii=False)))
-        ev = SourceEvidence(document_id=doc.id,document_type=doc.document_type,evidence_type=EvidenceType.FIELD_TEXT,ordinal=1,page_text=text,
-            source_date=draft.prefilled_fields.effective_date,content_sha256=sha256(encoded).hexdigest(),validation_status="VERIFIED")
-        session.add(ev)
-        session.flush()
-        milestone = session.scalar(select(Milestone).where(Milestone.external_id==mid))
-        for key in (None,milestone.id):
-            session.add(EvidenceAssociation(evidence_id=ev.id,project_id=milestone.project_id,milestone_id=key,status="VERIFIED"))
-        session.flush()
-        unit = prepare(session,ev.id)
-        signal = draft.prefilled_fields.status_signal
-        accepted = []
-        if signal!="PROGRESS":
-            # Validate the complete canonical clause, including negation. Keep its exact source offset.
-            quote = re.sub(r"^\s*(?:" + re.escape(pid) + r"\s*[,/: -]\s*)?" + re.escape(mid) + r"\s*[:,-]?\s*", "", canonical).strip()
-            obs = Observation(milestone=mid,classification="OPEN" if signal=="OPEN_BLOCKER" else "RESOLVED",quote=quote)
-            span, reason = validate(unit,obs)
-            if reason:
-                raise JobError("UNVERIFIED_BLOCKER_TRANSITION",422)
-            accepted.append(dict(classification=obs.classification.value,milestone=mid,start=text.index(span),
-                quote=span,revised_deadline=None,event_id=store_event(session,unit,obs,span)))
-        session.add(ExtractionAttempt(evidence_id=ev.id,model="confirmed-field-report",prompt_version="field-confirmed-1",
-            schema_version=SCHEMA_VERSION,state="EXTRACTED" if accepted else "NO_RELEVANT_OBSERVATIONS",
-            result=dict(evidence_id=ev.id,document_id=doc.id,filename=doc.original_filename,ordinal=1,effective_date=str(ev.source_date),
-                        source_field=None,accepted=accepted,rejected=[])))
-        session.flush()
-        if accepted:
-            reconciliation = ReconciliationReport(status="SUCCEEDED",version=VERSION,dry_run=False)
-            ReconciliationService(engine,review_date=read.day).reconcile_in_session(session,reconciliation,project=pid,milestone=mid)
-            decision = next((d for d in reconciliation.decisions if d.source.evidence_id==ev.id),None)
-            if not decision or decision.status not in {"LINKED","CREATED","ALREADY_RECONCILED"}:
-                raise JobError("BLOCKER_IDENTITY_REQUIRES_REVIEW",422)
-        risk = service.evaluate_in_session(session,read.day,read.window,project_id=pid,persist=True)
-        filing = dict(status="INGESTED",evidence_id=ev.id,risk_recomputed=risk["status"]=="SUCCEEDED",
-                      new_alert_triggered=bool(risk["persistence"]["alerts_created"] and any(
-                          alert_key(alert) not in existing and any(link["evidence_id"]==ev.id for link in alert["evidence"])
-                          for alert in risk["alerts"])))
-        record.filing = filing
-        for event in session.scalars(select(ChannelEvent).filter_by(draft_id=record.id)):
-            if event.feed_item:
-                event.feed_item = {**event.feed_item,"status":"SUBMITTED"}
+        if read.settings.officer_mode:
+            from app.models.operations import DraftOwner
+            if session.get(DraftOwner,body.draft.draft_id):
+                raise JobError("OFFICER_DRAFT_CONFIRMATION_REQUIRED",409)
+        outcomes = [] if read.settings.officer_mode else None
+        filing = file_in_session(session, read, body, evaluations=outcomes)
+        if outcomes:
+            from app.services.case_policy import CasePolicy
+            pid = session.scalar(select(Project.id).filter_by(external_id=body.draft.matched_project_id))
+            CasePolicy(session,read.settings).evaluate(read.day,[pid],"legacy-operator",outcomes[0])
         return filing
+
+
+def file_in_session(session, read, body, *, reviewed=False, reported_amount_rupees=None, evaluations=None):
+    record = stored(session,body.draft.draft_id)
+    read.day = record.review_date
+    draft = body.draft
+    if record.draft != draft.model_dump(mode="json"):
+        raise JobError("DRAFT_CHANGED",409)
+    if not body.confirm_ingest or not draft.matched_milestone_id or not draft.matched_project_id:
+        raise JobError("CONFIRMED_SCOPE_REQUIRED",422)
+    if record.filing:
+        return record.filing
+    if not reviewed and make_draft(session,Intake.model_validate(record.request),read.day,record.id) != draft:
+        raise JobError("DRAFT_SOURCE_CHANGED",409)
+    pid, mid = draft.matched_project_id, draft.matched_milestone_id
+    service = RiskService(read.app.engine,read.settings)
+    def alert_key(alert):
+        return (alert["project_id"],alert["milestone_id"],alert["blocker_id"],alert["classification"])
+    prior = service.evaluate_in_session(session,read.day,read.window,project_id=pid)
+    existing = {alert_key(alert) for alert in prior["alerts"]}
+    raw, canonical = draft.original_text, draft.english_canonical
+    if not canonical:
+        raise JobError("UNVERIFIED_INTERPRETATION",422)
+    text = f"Field report {record.id}\n{raw}"
+    if raw != canonical and not (reviewed and canonical in raw):
+        label = "Confirmed form fields" if reviewed else "Confirmed English rendering"
+        text += f"\n\n{label}\n{canonical}"
+    if reviewed and reported_amount_rupees is not None:
+        text += f"\nConfirmed reported amount (INR): {reported_amount_rupees}"
+    encoded = text.encode()
+    unique = sha256(encoded).hexdigest()
+    doc = SourceDocument(document_type="FIELD_REPORT",original_filename=f"field-{record.id}.txt",storage_ref=f"database/{record.id}",
+        sha256=unique,size_bytes=len(encoded),processing_status="SUCCEEDED")
+    session.add(doc)
+    session.flush()
+    provenance = dict(draft_id=record.id, channel=record.request["channel"],reporter=record.request["reporter_name"],
+                      original=raw, english_canonical=canonical,language=draft.detected_language)
+    if reviewed and reported_amount_rupees is not None:
+        provenance["reported_amount_rupees"] = reported_amount_rupees
+    session.add(SourceImport(document_id=doc.id,version=1,status="SUCCEEDED",detail=json.dumps(provenance,ensure_ascii=False)))
+    ev = SourceEvidence(document_id=doc.id,document_type=doc.document_type,evidence_type=EvidenceType.FIELD_TEXT,ordinal=1,page_text=text,
+        source_date=draft.prefilled_fields.effective_date,content_sha256=sha256(encoded).hexdigest(),validation_status="VERIFIED")
+    session.add(ev)
+    session.flush()
+    milestone = session.scalar(select(Milestone).where(Milestone.external_id==mid))
+    for key in (None,milestone.id):
+        session.add(EvidenceAssociation(evidence_id=ev.id,project_id=milestone.project_id,milestone_id=key,status="VERIFIED"))
+    session.flush()
+    unit = prepare(session,ev.id)
+    signal = draft.prefilled_fields.status_signal
+    accepted = []
+    if signal!="PROGRESS":
+        # Validate the complete canonical clause, including negation. Keep its exact source offset.
+        quote = re.sub(r"^\s*(?:" + re.escape(pid) + r"\s*[,/: -]\s*)?" + re.escape(mid) + r"\s*[:,-]?\s*", "", canonical).strip()
+        obs = Observation(milestone=mid,classification="OPEN" if signal=="OPEN_BLOCKER" else "RESOLVED",quote=quote)
+        span, reason = validate(unit,obs)
+        if reason:
+            raise JobError("UNVERIFIED_BLOCKER_TRANSITION",422)
+        accepted.append(dict(classification=obs.classification.value,milestone=mid,start=text.index(span),
+            quote=span,revised_deadline=None,event_id=store_event(session,unit,obs,span)))
+    session.add(ExtractionAttempt(evidence_id=ev.id,model="confirmed-field-report",prompt_version="field-confirmed-1",
+        schema_version=SCHEMA_VERSION,state="EXTRACTED" if accepted else "NO_RELEVANT_OBSERVATIONS",
+        result=dict(evidence_id=ev.id,document_id=doc.id,filename=doc.original_filename,ordinal=1,effective_date=str(ev.source_date),
+                    source_field=None,accepted=accepted,rejected=[])))
+    session.flush()
+    if accepted:
+        reconciliation = ReconciliationReport(status="SUCCEEDED",version=VERSION,dry_run=False)
+        ReconciliationService(read.app.engine,review_date=read.day).reconcile_in_session(session,reconciliation,project=pid,milestone=mid)
+        decision = next((d for d in reconciliation.decisions if d.source.evidence_id==ev.id),None)
+        if not decision or decision.status not in {"LINKED","CREATED","ALREADY_RECONCILED"}:
+            raise JobError("BLOCKER_IDENTITY_REQUIRES_REVIEW",422)
+    risk = service.evaluate_in_session(session,read.day,read.window,project_id=pid,persist=True)
+    if evaluations is not None:
+        evaluations.append(risk)
+    filing = dict(status="INGESTED",evidence_id=ev.id,risk_recomputed=risk["status"]=="SUCCEEDED",
+                  new_alert_triggered=bool(risk["persistence"]["alerts_created"] and any(
+                      alert_key(alert) not in existing and any(link["evidence_id"]==ev.id for link in alert["evidence"])
+                      for alert in risk["alerts"])))
+    record.filing = filing
+    for event in session.scalars(select(ChannelEvent).filter_by(draft_id=record.id)):
+        if event.feed_item:
+            event.feed_item = {**event.feed_item,"status":"SUBMITTED"}
+    return filing

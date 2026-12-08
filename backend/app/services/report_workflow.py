@@ -256,6 +256,13 @@ class Reports:
         row = self.row(session,report_id,revision_id)
         if row.approved_at and request.expected_sha256==row.approved_sha256:
             return self.view(session,row)
+        if self.app.settings.officer_mode:
+            from app.models.operations import CaseEvent
+            link = session.scalar(select(CaseEvent).where(CaseEvent.kind=="BRIEF_CREATED",
+                CaseEvent.facts["revision_id"].as_integer()==revision_id))
+            if link and session.scalar(select(CaseEvent.id).where(CaseEvent.case_id==link.case_id,
+                    CaseEvent.kind!="BRIEF_CREATED",CaseEvent.id>link.id,CaseEvent.effective<=link.effective).limit(1)):
+                raise JobError("CASE_BRIEF_STALE",409)
         self.check_expected(session,row,request.expected_sha256)
         if row.state!="DRAFT":
             raise JobError("REPORT_REVISION_IMMUTABLE",409)
@@ -303,27 +310,30 @@ class Reports:
     def generate_pdf(self,report_id,revision_id):
         with Session(self.writer) as session,session.begin():
             row = self.row(session,report_id,revision_id)
-            snapshot = self.snapshot(row)
-            if row.approved_at is None:
-                raise JobError("REPORT_APPROVAL_REQUIRED",409)
-            if row.artifact_ref:
-                try:
-                    data = self.artifact_bytes(row)
-                except JobError:
-                    pass
-                else:
-                    return Artifact(revision_id=row.id,review_date=snapshot.review_date,sha256=sha256(data).hexdigest(),
-                                    bytes=len(data),pages=1,render_ms=None)
-            started = perf_counter()
-            data = self.render(session,row,snapshot)
-            render_ms = round((perf_counter()-started)*1000,3)
-            checksum = sha256(data).hexdigest()
-            name = f"brief-{row.report_id}-v{row.version}-{checksum}.pdf"
-            if row.artifact_ref and row.artifact_ref!=name:
-                raise JobError("REPORT_ARTIFACT_RENDER_MISMATCH",409)
-            path,_ = self.artifact_path(row,name)
-            self.publish_file(path,data)
-            ReportRepository(session).set_artifact(row.id,name)
-            self.event(session,row,ARTIFACT,sha256=checksum,bytes=len(data),duration_ms=round(render_ms))
-            return Artifact(revision_id=row.id,review_date=snapshot.review_date,sha256=checksum,
-                            bytes=len(data),pages=1,render_ms=render_ms)
+            return self.export_in_session(session,row)
+
+    def export_in_session(self,session,row):
+        snapshot = self.snapshot(row)
+        if row.approved_at is None:
+            raise JobError("REPORT_APPROVAL_REQUIRED",409)
+        if row.artifact_ref:
+            try:
+                data = self.artifact_bytes(row)
+            except JobError:
+                pass
+            else:
+                return Artifact(revision_id=row.id,review_date=snapshot.review_date,sha256=sha256(data).hexdigest(),
+                                bytes=len(data),pages=1,render_ms=None)
+        started = perf_counter()
+        data = self.render(session,row,snapshot)
+        render_ms = round((perf_counter()-started)*1000,3)
+        checksum = sha256(data).hexdigest()
+        name = f"brief-{row.report_id}-v{row.version}-{checksum}.pdf"
+        if row.artifact_ref and row.artifact_ref!=name:
+            raise JobError("REPORT_ARTIFACT_RENDER_MISMATCH",409)
+        path,_ = self.artifact_path(row,name)
+        self.publish_file(path,data)
+        ReportRepository(session).set_artifact(row.id,name)
+        self.event(session,row,ARTIFACT,sha256=checksum,bytes=len(data),duration_ms=round(render_ms))
+        return Artifact(revision_id=row.id,review_date=snapshot.review_date,sha256=checksum,
+                        bytes=len(data),pages=1,render_ms=render_ms)

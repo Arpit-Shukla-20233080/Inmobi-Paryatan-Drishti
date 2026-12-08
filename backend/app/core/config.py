@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     interactive_api_docs: bool = False
     api_prefix: str = "/api/v1"
+    officer_mode: bool = False
+    officer_ack_days: int = Field(2, ge=1, le=30)
+    telegram_delivery_enabled: bool = False
+    telegram_bot_token: SecretStr | None = None
     backend_host: str = "127.0.0.1"
     backend_port: int = Field(8000, ge=1, le=65535)
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]

@@ -12,8 +12,8 @@ router = APIRouter()
 
 def storage_ready(request: Request) -> bool:
     try:
-        directories = request.app.state.settings.storage_directories
-        if not all(directory.is_dir() for directory in directories):
+        root, _, documents, reports, _, database = request.app.state.settings.storage_directories
+        if not all(directory.is_dir() for directory in (root, documents, reports, database)):
             return False
         with request.app.state.engine.connect() as connection:
             return connection.exec_driver_sql("SELECT 1").scalar() == 1

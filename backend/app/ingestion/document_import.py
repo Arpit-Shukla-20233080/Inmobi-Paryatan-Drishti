@@ -46,9 +46,9 @@ class DocumentImporter:
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'alembic_version'"
         )).scalar_one_or_none()
         head = session.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none() if version_table else None
-        if self.event_type == "REGISTER_IMPORT" and head not in {"0006", "0007", "0008"}:
+        if self.event_type == "REGISTER_IMPORT" and head not in {"0006", "0007", "0008", "0009"}:
             raise ImportConflict("MIGRATION_REQUIRED", "Upgrade the database before importing a register")
-        if head not in {"0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"}:
+        if head not in {"0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009"}:
             raise ImportConflict("MIGRATION_REQUIRED", "Apply the approved Alembic migration before importing")
 
     def _previous_success(self, session, document_id):
