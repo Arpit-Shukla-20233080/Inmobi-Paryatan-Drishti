@@ -50,7 +50,7 @@ export default function PdfPage({documentId,citedPage,fetchDocument=documentBlob
   useEffect(()=>{
     const viewport=region.current;
     if(!viewport) return;
-    const resize=new ResizeObserver(([entry])=>setWidth(Math.max(0,entry.contentRect.width-24)));
+    const resize=new ResizeObserver(([entry])=>setWidth(Math.max(0,Math.floor(entry.contentRect.width))));
     resize.observe(viewport);
     return ()=>resize.disconnect();
   },[]);
@@ -87,7 +87,8 @@ export default function PdfPage({documentId,citedPage,fetchDocument=documentBlob
     return ()=>{
       cancelled=true;
       renderTask?.cancel();
-      if(capture) {capture.remove();capture.width=0;capture.height=0;}
+      // Keep the displayed page until the next render can replace it atomically.
+      if(capture && !capture.isConnected) {capture.width=0;capture.height=0;}
     };
   },[pdf,ready,page,zoom,width,label]);
 
@@ -110,7 +111,7 @@ export default function PdfPage({documentId,citedPage,fetchDocument=documentBlob
     {fileError?<p className="pdf-feedback" role="alert">Original PDF unavailable or unreadable. <Button onClick={()=>{setResult(null);setFileError(null);retry(attempt+1);}}>Try again</Button></p>:
       !pdf?<LoadingState label="Loading original PDF"/>:!ready?<p className="pdf-feedback" role="alert">The cited page is outside this original document.</p>:
       status?.error?<p className="pdf-feedback" role="alert">This original page could not be rendered.</p>:
-      !status?<LoadingState label={"Rendering original PDF page "+page}/>:null}
+      !rendered && !status?<LoadingState label={"Rendering original PDF page "+page}/>:null}
     <div className="pdf-scroll" ref={region} aria-label="Scrollable original document" tabIndex={0}>
       <div ref={surface} className="pdf-sheet"/>
     </div>

@@ -125,3 +125,9 @@ A confirmation run after the context-revision update passed five focused browser
 
 Phase 19 can reuse the dated navigation and freshness checks for upload-driven integration. A new revision can be re-queried from the assistant. Prior answers remain snapshots. Formal business evaluation remains **NOT RUN**. Docker runtime verification stays deferred to Phase 24.
 
+
+## Authenticated AI Assistant
+
+The case composer and full officer workspace share an in-memory thread for each date and investigation. Evidence links restore the thread. Switching identity discards the history. The local model receives a bounded question, prior topic and up to two authorized excerpts. The server supplies figures, quotations, event chronology and referral rules. A model failure displays its diagnostic and a record lookup where available. [Three browser journeys](OFFICER_JURY_UI.md)
+
+A fresh 1280 × 720 dashboard placed the dock’s send control at y=1784. Its CSS had been imported only by the lazy full-workspace route. The dock now imports the stylesheet, reserves space for its composer and exposes retry. The same fresh dashboard placed the control at y=686 and returned a validated HTTP 200 on its first expenditure question. A separate Chrome check exercised a busy response and retry. The first scoped case question in a new Chrome session used local Qwen 2.5 7B, with 205 prompt tokens and 13 output tokens. It completed in 2.97 seconds and reported 10 ms of load time with the model already resident. A cold-model outage was not reproduced. The disconnected instance displayed OLLAMA_UNREACHABLE and linked the dated records. A backend timeout test and a browser identity-switch test checked the recoverable partial response and stale-response handling.

@@ -1,0 +1,373 @@
+.op-app.op-integrated {
+  --ink: var(--foreground, #10263b);
+  --accent: var(--primary, #086765);
+  min-height: auto;
+  color: var(--ink);
+  background: transparent;
+  font-family: inherit;
+}
+.op-integrated .op-bar {background: var(--surface); color: var(--ink); padding: .6rem 1rem; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px 8px 0 0;}
+.op-integrated .op-bar nav a {color: var(--ink);}
+.op-integrated .op-bar nav a:hover,.op-integrated .op-bar nav a[aria-current=page] {background: var(--wash-teal); color: var(--primary);}
+.op-integrated .op-scope {padding: .5rem 1rem; background: var(--wash-teal);}
+.op-integrated .op-main {padding: 1rem 0; max-width: none;}
+.op-access .card {max-width: 36rem; margin-top: 1rem;}
+.op-app {
+  --ink: var(--foreground);
+  --accent: var(--primary);
+  
+  background: var(--surface-raised);
+  color: var(--ink);
+  min-height: 100dvh;
+  font-family: var(--font-sans, "Inter"), "Nirmala UI", sans-serif;
+  line-height: 1.5;
+}
+.op-app * {
+  box-sizing: border-box;
+}
+.op-app button,
+.op-app input,
+.op-app select,
+.op-app textarea {
+  font: inherit;
+}
+.op-app a {
+  color: var(--primary);
+  text-underline-offset: 0.22em;
+}
+.op-app button,
+.op-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem 0.85rem;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.op-app button:hover,
+.op-links a:hover {
+  background: var(--wash-green);
+}
+.op-app button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.op-app :focus-visible {
+  outline: 3px solid #ad6326;
+  outline-offset: 3px;
+}
+.op-app button.op-primary,
+.op-metrics button[aria-pressed="true"] {
+  background: #145b51;
+  color: white;
+  border-color: #145b51;
+}
+.op-bar,
+.op-scope {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 1rem max(5vw, 1rem);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.op-bar {
+  background: #153e38;
+  color: white;
+}
+.op-brand {
+  font-size: 1.15rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.op-brand img {
+  width: 38px;
+  background: var(--surface);
+  border-radius: 7px;
+}
+.op-bar small,
+.op-scope small,
+.op-queue small,
+.op-history small {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: normal;
+}
+.op-bar nav {
+  display: flex;
+  gap: 0.4rem;
+  flex: 1;
+}
+.op-bar nav a {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  padding: 0.55rem 0.78rem;
+  color: white;
+  border-radius: 5px;
+  text-decoration: none;
+}
+.op-bar nav a:hover,
+.op-bar nav a[aria-current="page"] {
+  background: #326257;
+}
+.op-scope {
+  justify-content: space-between;
+  padding-block: 0.55rem;
+  background: var(--surface-raised);
+}
+.op-main {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  display: grid;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.op-main h1,
+.op-login h1 {
+  letter-spacing: -0.035em;
+  font-size: clamp(1.65rem, 3.3vw, 2.6rem);
+  line-height: 1.14;
+  margin: 0;
+}
+.op-app h1 {
+  font-weight: 650;
+}
+.op-app h2,
+.op-app h3 {
+  line-height: 1.35;
+  margin: 0.25rem 0 0.75rem;
+  font-weight: 650;
+}
+.op-app h2 {
+  font-size: 1.24rem;
+}
+.op-app h3 {
+  font-size: 1.05rem;
+}
+.op-app p {
+  margin: 0.6rem 0;
+}
+.op-scope .date-field span {
+  display: block;
+}
+.op-app .op-project-name {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.op-app .card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  min-width: 0;
+}
+.op-app .card > button,
+.op-app .card > a {
+  margin: 0.5rem 0.5rem 0.2rem 0;
+}
+.op-login {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+.op-login .card {
+  width: min(440px, 100%);
+  border-top: 5px solid var(--accent);
+}
+.op-app form,
+.op-app fieldset {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.op-app fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.op-app label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.op-app input,
+.op-app select,
+.op-app textarea {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.55rem;
+  color: var(--ink);
+  background: var(--surface);
+}
+.op-app textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+.op-app .op-check {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+.op-check input {
+  width: auto;
+}
+.op-history li[data-selected="true"] {
+  background: var(--wash-green);
+  border-left: 3px solid var(--accent);
+  padding-left: 0.8rem;
+}
+.op-grid,
+.op-facts,
+.op-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  gap: 1rem;
+}
+.op-metrics button {
+  display: grid;
+  justify-items: start;
+  text-align: left;
+  padding: 1rem;
+}
+.op-metrics strong {
+  font-size: 2rem;
+  line-height: 1;
+}
+.op-row,
+.op-actions,
+.op-links {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.op-row {
+  justify-content: space-between;
+}
+.op-facts {
+  padding: 0;
+  margin: 0.8rem 0 1.1rem;
+}
+.op-facts dt,
+.op-main small {
+  color: var(--muted);
+}
+.op-facts dd {
+  font-weight: 650;
+  margin: 0;
+}
+.op-queue,
+.op-history,
+.op-sources {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.op-queue li,
+.op-history li {
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--border);
+}
+.op-queue li {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+.op-queue li > div:last-child {
+  min-width: 140px;
+}
+.op-badge {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 650;
+  padding: 0.15rem 0.55rem;
+  border-radius: 4px;
+  background: var(--surface-raised);
+}
+.op-badge.REVIEW {
+  background: var(--wash-amber);
+  color: var(--red);
+}
+.op-badge.VERIFY {
+  background: var(--wash-amber);
+  color: var(--amber);
+}
+.op-app details {
+  margin: 0.8rem 0;
+}
+.op-app summary {
+  cursor: pointer;
+}
+.op-app blockquote {
+  margin: 1rem 0;
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--accent);
+  white-space: pre-wrap;
+  background: var(--surface-raised);
+}
+.op-app .op-error {
+  background: var(--wash-amber);
+  padding: 0.7rem;
+  color: var(--red);
+}
+.op-sources li {
+  padding: 0.2rem 0;
+}
+.op-main .map-scene {
+  height: 380px;
+}
+@media (max-width: 700px) {
+  .op-bar {
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .op-bar nav {
+    order: 3;
+    width: 100%;
+    flex: auto;
+  }
+  .op-bar > button {
+    margin-left: auto;
+  }
+  .op-bar nav a {
+    padding: 0.4rem;
+  }
+  .op-queue li {
+    display: grid;
+  }
+  .op-scope {
+    gap: 0.5rem;
+  }
+  .op-grid {
+    grid-template-columns: 1fr;
+  }
+  .op-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .op-app input,
+  .op-app textarea,
+  .op-app select {
+    font-size: 16px;
+  }
+}
+
+.op-bar nav {flex-wrap:wrap}
+.op-conversation article {border-left:3px solid var(--border);padding:.3rem 1rem;margin:1rem 0}
+.op-conversation article h3 {font-size:1rem;margin:.25rem 0}
+.op-main li > small {display:block;color:var(--muted)}
+.op-conversation details {margin:.5rem 0}
+.op-main .pdf-scroll {max-height:65vh;overflow:auto}
+.op-main .pdf-sheet canvas {max-width:100%}

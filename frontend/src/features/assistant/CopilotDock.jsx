@@ -1,3 +1,4 @@
+import "./assistant.css";
 import {Firewall} from "./Firewall";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,7 +11,7 @@ import { invalidateMonitoring, useAssistantStatus, useRead, useSystem } from "..
 import { investigationLink } from "../investigation/navigation";
 import { ActionCard } from "./ActionCard";
 import { Answer } from "./Answer";
-import { QUESTION_LIMIT, questionsFor } from "./contracts";
+import { QUESTION_LIMIT, questionsFor, scopeKey } from "./contracts";
 import { useAssistantSession } from "./session";
 
 export function CopilotDock({ open, onClose }) {
@@ -32,7 +33,7 @@ export function CopilotDock({ open, onClose }) {
   const logEnd = useRef(null);
 
   const scope = { date, riskWindow, project: selected || null, milestone };
-  const scopeKeyStr = JSON.stringify([date, riskWindow, selected || null, milestone]);
+  const scopeKeyStr = scopeKey(scope);
 
   useEffect(() => {
     if (open) {
@@ -71,7 +72,7 @@ export function CopilotDock({ open, onClose }) {
   const sysData = system.data || {};
   const stData = assistantStatus.data?.data || {};
   const providerLabel=[sysData.llm_provider||stData.provider,sysData.primary_model||stData.active_model].filter(Boolean).join(" · ")||"Provider unavailable";
-  const pending = session.turns.some((t) => t.status === "pending");
+  const pending = session.warm?.status==="pending" || session.turns.some((t) => t.status === "pending");
   const pendingActions = actionsQuery.data?.data?.items || [];
   const prompts = questionsFor({ ...scope, district });
 
@@ -100,18 +101,18 @@ export function CopilotDock({ open, onClose }) {
   }
 
   return (
-    <aside className="copilot-dock" aria-label="AI Governance Copilot">
+    <aside className="copilot-dock" aria-label="AI Assistant">
       <header className="copilot-head">
         <div className="copilot-title">
           <span className="copilot-orb" aria-hidden="true">
             <Bot size={18} />
           </span>
           <div>
-            <h2>AI Command Copilot</h2>
+            <h2>AI Assistant</h2>
             <small>{providerLabel} · MCP Tool-Calling</small>
           </div>
         </div>
-        <button type="button" className="icon-button" aria-label="Close AI Copilot" onClick={onClose}>
+        <button type="button" className="icon-button" aria-label="Close AI Assistant" onClick={onClose}>
           <X size={18} />
         </button>
       </header>
@@ -221,8 +222,10 @@ export function CopilotDock({ open, onClose }) {
                 <p>{turn.question}</p>
               </div>
               {turn.status === "pending" && <p className="copilot-thinking">Running agentic tools &amp; verification…</p>}
-              {turn.response && <Answer turn={turn} />}
-              {turn.message && <p className="inline-alert">{turn.message}</p>}
+              {turn.response && <Answer turn={turn} retryAllowed={!pending&&turn.segment===session.segment}
+                onRetry={()=>session.submit(turn.question,scope,turn)}/>}
+              {turn.message && <p role="alert" className="inline-alert">{turn.message} {turn.retryable&&
+                <button disabled={pending||turn.segment!==session.segment} onClick={()=>session.submit(turn.question,scope,turn)}>Retry question</button>}</p>}
             </div>
           ))}
           <div ref={logEnd} />
@@ -236,13 +239,14 @@ export function CopilotDock({ open, onClose }) {
           if (!pending) void session.submit(session.draft, scope);
         }}
       >
+        {session.warm?.status==="pending"&&<p role="status">Preparing the local model. Your question will be ready to send when warm-up finishes.</p>}
         <div className="copilot-input-wrap">
           <textarea
-            aria-label="Command or ask AI Copilot"
+            aria-label="Ask AI Assistant"
             rows="2"
             maxLength={QUESTION_LIMIT}
             value={session.draft}
-            placeholder="Ask or command: e.g. 'Audit SYN-P0006 & draft show-cause notice'..."
+            placeholder="Ask about the selected records"
             onChange={(e) => session.setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (!e.nativeEvent.isComposing && e.key === "Enter" && !e.shiftKey) {
@@ -261,8 +265,8 @@ export function CopilotDock({ open, onClose }) {
           </button>
         </div>
         <div className="copilot-foot-links">
-          <Link to={investigationLink("/assistant", { date, riskWindow }, { project_id: selected || undefined })}>
-            Open Full Agent Workbench
+          <Link onClick={onClose} to={investigationLink("/assistant", { date, riskWindow }, { project_id: selected || undefined, milestone_id:milestone })}>
+            Open full conversation
           </Link>
         </div>
       </form>

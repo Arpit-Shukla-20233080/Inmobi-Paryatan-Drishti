@@ -1,5 +1,30 @@
 # Implementation status
 
+## Dashboard report selection and preview
+
+The integrated Reports screen exposes state, district and city audit creation. Chrome created and previewed drafts covering 100 UP projects, two Chitrakoot district projects and one Chitrakoot Dham Karwi city project on 24 November 2026. The public draft preview also passed zoom, resize, close and reopen checks. [Reports workflow](REPORTS_UI.md)
+
+## Local jury integration for the 24 November review
+
+The state credential opens the UP audit for 100 projects in 75 districts. On case 7 the AI Assistant follows a failed material inspection through its handover deadline, owner, source history, register finance and report. Local Qwen and disconnected-model Chrome runs both opened the physical inspection and rendered the dated draft. The walkthrough includes the exact investigation, input files and sign-in commands. [Officer jury walkthrough](OFFICER_JURY_UI.md)
+
+The report action prepopulates Weekly Project Review Brief v1 with the signed-in officer, scope and investigation. Approval binds the reviewed revision to its digest. The repository has no separate approved PDF layout for the four officer levels. An unresolved conditional inspection leaves monitoring PARTIAL and the report freshness gate holds new drafts until monitoring is current.
+
+The validated S01 upload produces an assigned project case and a persisted Telegram delivery row. Chrome observed PENDING and one SENT attempt using the labelled HTTP mock. The conditional S01 enters evidence review. The synthetic S11 policy permits the assigned project officer to acknowledge and refer an eligible field report to the city verifier. Physical-work and expenditure authorization require a separate policy.
+
+Frontend unit tests passed 92 checks, and lint and the production build passed. The affected backend selections passed 292 checks. Three fixture-dependent tests failed because this checkout lacks `submission/03_Eval_Questions.pdf`, `submission/04_Sample_Output/VAR-07_review_brief.pdf` and `data/synthetic/register.csv`. Chrome completed the three connected journeys, including physical PDF preview, approval, download, denied cross-scope access, the Hindi correction and handoff. After an API restart, replaying the uploaded PDF and running two dated evaluations retained case 123, event 125 and delivery row 1 with one mock attempt. The separate evidence-review run checked the blocking state for new drafts.
+
+## Earlier officer browser integration
+
+Desktop Chrome and a 390 px mobile viewport exercised the authenticated flow at the 24 November 2026 cutoff on two disposable databases migrated to 0009. Both browser runs corrected a Hindi utility report from ₹12,500 to ₹12,000, replayed confirmation, observed the assigned inbox update, opened the exact field source, resolved the case, approved revision 2 and downloaded its PDF. A project credential received 403 for the district audit. A state credential followed the four-level drill-down to a dated register row.
+
+| Runtime | Projects / milestones / inspection PDFs | Approved / spent (rupees, independently summed from CSV) | Browser outcome |
+| --- | --- | --- | --- |
+| V2 baseline | 50 / 159 / 318 | 331,203,781 / 203,026,697 | Case 92, field evidence 478. Local Qwen 2.5 7B selected spent_rupees in one inference. The UI showed ₹24,00,678 for SYN-P0001 and linked register row 1. |
+| Expanded synthetic | 100 / 308 / 451 | 821,879,220 / 654,378,125 | Case 123, field evidence 760. Manual intake, officer actions, audit, approval and PDF export passed with the jury API disconnected from Ollama. |
+
+Additional checks covered a stale Hindi draft correction, denied district access, a live district map selection and three fixture-based navigation regressions. The frontend unit suite passed 92 tests. The officer, brief and submission backend selection passed 44 tests with one known failure because the original submission folder and pinned brief are absent. The older 12-project browser suite requires its own runtime. Its fixed totals differ from the expanded edition. These are integration checks. The formal V2 evaluation retains its earlier scope. [Reproduce the walkthrough](OFFICER_JURY_UI.md).
+
 ## Statewide officer demo
 
 The separate statewide edition has 100 synthetic projects in 75 Uttar Pradesh districts and 96 cities or towns. Its register contains 308 milestones. Its 451 imported S01 pages are indexed for retrieval. Use Projects to select a district and city, review open blockers and upcoming handovers, and open the underlying project or inspection.

@@ -36,11 +36,11 @@ def audit(session, actor, read, level, key, detail=False):
         session, read.day, read.window, project_ids=ids
     )
     events = current_events(session, ids, read.day)
-    cases = dict(session.execute(select(Case.id, Case.condition).where(Case.project_id.in_(ids))).all())
+    cases = dict(session.execute(select(Case.id, Case).where(Case.project_id.in_(ids))).all())
     active = [
         event
         for cid, event in events.items()
-        if not cases[cid].startswith("draft/") and event.state != "RESOLVED"
+        if not cases[cid].condition.startswith("draft/") and event.state != "RESOLVED"
     ]
     summary = risk["summary"]
     inspection_pages = select(
@@ -88,9 +88,15 @@ def audit(session, actor, read, level, key, detail=False):
             },
         },
         open_event_ids=sorted(e.id for e in active),
-        case_ids=sorted(cid for cid in events if not cases[cid].startswith("draft/")),
+        open_events=[dict(case_id=e.case_id, event_id=e.id, state=e.state,
+                          project=places[cases[e.case_id].project_id][1]["project"],
+                          category=cases[e.case_id].category, owner=e.recipient,
+                          deadline=e.facts.get("inputs", {}).get("deadline"), ack_due=e.facts.get("ack_due"),
+                          severity=e.facts.get("severity"))
+                     for e in sorted(active, key=lambda e: (e.state != "REVIEW", e.facts.get("ack_due") or "z", e.id))],
+        case_ids=sorted(cid for cid in events if not cases[cid].condition.startswith("draft/")),
         provisional_verifications=sum(
-            cases[cid].startswith("draft/") and e.state != "RESOLVED" for cid, e in events.items()
+            cases[cid].condition.startswith("draft/") and e.state != "RESOLVED" for cid, e in events.items()
         ),
     )
     if detail:

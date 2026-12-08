@@ -1,6 +1,6 @@
 # Officer backend acceptance · 8 December 2026
 
-Requirements 3, 4 and 7 passed functional acceptance on a fresh SQLite 0009 import. The evaluator compared real FastAPI responses with raw synthetic source records and predeclared routing outcomes. The scoped backend is ready for UI integration. Awadhi wording awaits fluent-speaker review.
+Requirements 3, 4 and 7 passed functional acceptance on a fresh SQLite 0009 import. The evaluator compared real FastAPI responses with raw synthetic source records and predeclared routing outcomes. The original backend results below use the V2 portfolio. The [officer walkthrough](OFFICER_JURY_UI.md) covers the integrated UI, 100-project edition, conversations, reports and upload delivery. Awadhi wording awaits fluent-speaker review.
 
 ## Dated audits
 
@@ -67,7 +67,7 @@ Use bearer credentials, the prefix `/api/v1/officer`, and an explicit `review_da
 | Choose jurisdiction and read an audit | `GET /projects` supplies `project`, `city`, `city_mapping`, `district`, `state`. `GET /audits/{level}/{key}` supplies `projects`, `metrics.financial_totals`, `metrics.upcoming_rate`, `metrics.open_cases`, `case_ids` and `review_date`. With `detail=true` use `milestones`, `finances[].citations`, `alerts`, `inspection_pages`. Follow `evidence_id` to `GET /evidence/{id}` with the same review date. Preserve null values. |
 | Display assigned work and routing | `GET /inbox` returns the dated event per assigned case. `GET /cases/{id}` supplies `category` and `history[]`. Read `event_id`, `state`, nullable `recipient`, `message`, `effective`, `facts.routing`, `facts.severity`, `facts.policy`, `facts.ack_due`. Send `expected_event`, `action` and `note` to `POST /cases/{id}/action`. |
 | File and follow a localized report | `POST /drafts` with `text`, `project`, `language` and optional typed `fields`. Render `original`, `language`, `original_proposal`, `fields`, `reviewed_statement`, `missing`, `clarifications` and `message`. Send the displayed `revision`, full editable fields and language to `POST /drafts/{id}/correct`. Post the returned revision and `confirmed=true` to `/drafts/{id}/confirm`. Reopen `GET /drafts/{id}` for `receipt.evidence_id`, `case_id` and localized `status`. The contractor uses their own draft for status. |
-| Ask a dated officer question | `POST /assistant` with `level`, `key`, `language` and `question` or explicit `metric`. Read `metric`, nullable `value`, localized `message`, `facts.review_date` and `inference`. |
+| Ask a dated officer question | `POST /assistant` with `level`, `key`, `language` and `question` or explicit `metric`. For explicit metrics read `metric` and nullable `value`. For a case conversation carry the case and preceding turns, then read `topic`, `message`, `sources`, `facts.review_date` and `inference`. The UI opens the scoped source and returns to the same thread. |
 
 ## Reproduce
 

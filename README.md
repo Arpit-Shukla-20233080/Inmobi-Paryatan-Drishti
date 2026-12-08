@@ -2,6 +2,8 @@
 
 A local-first monitoring workspace for Uttar Pradesh Tourism. Officers can replay milestone decisions at a review date, trace blockers to register rows and inspection pages, file confirmed field reports and stage actions for approval. The V2 demo uses 50 projects, 159 milestones and 318 synthetic inspections across 20 districts.
 
+Start the authenticated contractor-to-officer walkthrough with the [jury runbook](docs/OFFICER_JURY_UI.md). It covers the evaluated V2 fixture, the expanded statewide portfolio, local Qwen and the disconnected workflow.
+
 ## Folder map
 
 | Path | Responsibility |

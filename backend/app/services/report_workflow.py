@@ -32,11 +32,16 @@ def action_keys(facts):
     return {a.key for item in [*facts.findings,*facts.finances] for a in item.actions}
 
 
-def relation_evidence(facts):
+def relation_evidence(facts, officer=None):
     links = {}
     for item in facts.sources:
         for role in item.roles:
             links.setdefault((item.evidence_id,role),item.quotation)
+    if officer:
+        represented = {eid for eid, _ in links}
+        for eid in officer.evidence_ids:
+            if eid not in represented:
+                links[(eid, "SUPPORTING_CONTEXT")] = None
     return [{"evidence_id":key[0],"role":key[1],"excerpt":quote} for key,quote in links.items()]
 
 
@@ -174,7 +179,7 @@ class Reports:
             raise JobError("REPORT_SCOPE_TOO_LARGE",422)
         repo = ReportRepository(session)
         row = repo.add_revision(ReportRevisionCreate(report_id=report.id,draft_content=canonical,project_ids=projects,
-            alert_ids=alerts,evidence=relation_evidence(snapshot.facts)))
+            alert_ids=alerts,evidence=relation_evidence(snapshot.facts,snapshot.officer)))
         self.event(session,row,"REPORT_DRAFT_CREATED",duration_ms=round(snapshot.validation_ms))
         return self.view(session,row)
 
@@ -211,11 +216,11 @@ class Reports:
                 snapshot.selected_actions = [key for key in snapshot.selected_actions if key not in declined]
             return self.write_draft(session,ReportRepository(session).get(report_id),snapshot,projects,alerts)
 
-    def check_lineage(self,row,projects,alerts,facts):
+    def check_lineage(self,row,projects,alerts,snapshot):
         actual = (sorted(link.project_id for link in row.project_links),sorted(link.alert_id for link in row.alert_links),
                   {(link.evidence_id,link.role,link.excerpt) for link in row.evidence_links})
         expected = (sorted(projects),sorted(alerts),
-                    {(ref["evidence_id"],ref["role"],ref["excerpt"]) for ref in relation_evidence(facts)})
+                    {(ref["evidence_id"],ref["role"],ref["excerpt"]) for ref in relation_evidence(snapshot.facts,snapshot.officer)})
         if actual!=expected:
             raise JobError("REPORT_LINEAGE_CHANGED",409)
 
@@ -273,7 +278,7 @@ class Reports:
             snapshot.risk_window_days,selected=snapshot.selected_actions,commentary=snapshot.commentary)
         if current.facts!=snapshot.facts:
             raise JobError("REPORT_FACT_VALIDATION_FAILED",409)
-        self.check_lineage(row,projects,alerts,snapshot.facts)
+        self.check_lineage(row,projects,alerts,snapshot)
         row = ReportRepository(session).record_approval(row.id,request.expected_sha256)
         render_pdf(snapshot,row.report_id,row.version,approved_at=row.approved_at,approver=request.approver_label)
         self.event(session,row,APPROVED,approver_label=request.approver_label,sha256=row.approved_sha256,

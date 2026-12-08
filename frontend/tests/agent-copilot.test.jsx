@@ -122,7 +122,7 @@ describe("agentic governance UI & copilot dock", () => {
     expect(await screen.findByText(/AI audited 50 projects/)).toBeVisible();
   });
 
-  it("opens persistent AI Copilot Dock, submits command, and applies ui_command navigation", async () => {
+  it("opens persistent AI Assistant Dock, submits command, and applies ui_command navigation", async () => {
     askAssistant.mockResolvedValueOnce(
       env({
         request_id: "req-1",
@@ -154,13 +154,13 @@ describe("agentic governance UI & copilot dock", () => {
     );
 
     render(<MemoryRouter initialEntries={["/"]}><App /></MemoryRouter>);
-    const toggle = await screen.findByRole("button", { name: /AI Copilot/ });
+    const toggle = await screen.findByRole("button", { name: /AI Assistant/ });
     fireEvent.click(toggle);
 
-    const dock = await screen.findByRole("complementary", { name: "AI Governance Copilot" });
+    const dock = await screen.findByRole("complementary", { name: "AI Assistant" });
     expect(dock).toBeVisible();
 
-    const input = screen.getByRole("textbox", { name: "Command or ask AI Copilot" });
+    const input = screen.getByRole("textbox", { name: "Ask AI Assistant" });
     fireEvent.change(input, { target: { value: "Show Chitrakoot hidden risks and stage escalation" } });
     fireEvent.click(screen.getByRole("button", { name: "Run AI command" }));
 

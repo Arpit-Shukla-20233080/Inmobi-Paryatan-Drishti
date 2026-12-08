@@ -126,7 +126,7 @@ def create_app(settings: Settings | None = None, *, ollama_transport=None, opena
         hosts = request.headers.getlist("host")
         if len(hosts) != 1 or not LOCAL_AUTHORITY.fullmatch(hosts[0]):
             return error(request,400,"INVALID_HOST","Expected a local API host")
-        if settings.officer_mode and not request.url.path.startswith(settings.api_prefix+"/officer/"):
+        if settings.officer_mode and request.method != "OPTIONS" and not request.url.path.startswith(settings.api_prefix+"/officer/"):
             if request.url.path not in {"/openapi.json", settings.api_prefix+"/health/live", settings.api_prefix+"/health/ready"}:
                 from app.api.processing import operator
                 try:

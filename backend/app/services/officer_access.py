@@ -8,7 +8,7 @@ from secrets import token_urlsafe
 from sqlalchemy import select
 
 from app.models.operations import Assignment, Officer, ProjectCity
-from app.models.records import Project
+from app.models.records import EvidenceAssociation, Project, SourceEvidence
 from app.services.job_service import JobError
 
 LEVELS = ("project", "city", "district", "state")
@@ -71,6 +71,36 @@ def authorize_project(session, actor, project_id):
         if permits(assignments(session, actor), geo):
             return project
     raise JobError("PROJECT_OUTSIDE_ASSIGNMENT", 403)
+
+
+def check_references(session, actor, ids, day):
+    """Check all associations, including a second project on a shared page."""
+    if not ids:
+        return
+    grants = assignments(session, actor)
+    projects = [key for key, (_, place) in geography(session).items() if permits(grants, place)]
+    links = session.execute(select(EvidenceAssociation, SourceEvidence.source_date).join(SourceEvidence)
+                            .where(EvidenceAssociation.evidence_id.in_(ids)))
+    verified = set()
+    for link, effective in links:
+        if link.project_id not in projects:
+            raise JobError("PROJECT_OUTSIDE_ASSIGNMENT", 403)
+        if link.status == "VERIFIED" and effective and effective <= day:
+            verified.add(link.evidence_id)
+    if set(ids) != verified:
+        raise JobError("EVIDENCE_NOT_FOUND", 404)
+
+
+def referenced_ids(value):
+    if isinstance(value, dict):
+        ids = {value["evidence_id"]} if isinstance(value.get("evidence_id"), int) else set()
+        for key, item in value.items():
+            if key in {"evidence_ids", "reviewed_evidence"} and isinstance(item, list):
+                ids.update(i for i in item if isinstance(i, int))
+            elif isinstance(item, (dict, list)):
+                ids.update(referenced_ids(item))
+        return ids
+    return set().union(*(referenced_ids(v) for v in value)) if isinstance(value, list) else set()
 
 
 def assigned_to_case(session, actor, case, event):

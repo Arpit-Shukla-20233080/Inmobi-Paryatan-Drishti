@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.channels.officer_telegram import deliver_one, inbound
 from app.db.session import create_sqlite_engine
 from app.models.operations import Assignment, Delivery, DraftOwner, Officer, ProjectCity
-from app.models.records import FieldDraft, Project, SourceEvidence
+from app.models.records import EvidenceAssociation, FieldDraft, Project, SourceEvidence
 from app.models.types import utc_now
 from app.services.case_policy import CasePolicy, tick
 from app.services.job_service import JobError
@@ -129,6 +129,28 @@ def officers(setup):  # noqa: F811
         yield settings, engine, creds
     finally:
         engine.dispose()
+
+
+def test_workspace_discovery_is_principal_and_assignment_scoped(officers):
+    settings, engine, tokens = officers
+    contractor = {"Authorization": "Bearer " + tokens["contractor"]}
+    project = {"Authorization": "Bearer " + tokens["project"]}
+    with client_for(settings) as client:
+        assert client.get(PREFIX + "session").status_code == 401
+        identity = client.get(PREFIX + "session", headers=contractor).json()
+        assert identity["role"] == "contractor"
+        assert identity["assignments"] == [{"level": "project", "key": PID, "category": "*"}]
+        draft = client.post(PREFIX + "drafts", headers=contractor,
+                            json={"project": PID, "language": "en", "text": f"{MID}: Work is progressing."}).json()
+        assert [d["draft_id"] for d in client.get(PREFIX + "drafts", headers=contractor).json()] == [draft["draft_id"]]
+        assert client.get(PREFIX + "drafts", headers=project).json() == []
+        assert client.get(PREFIX + "briefs", headers=contractor).status_code == 403
+        assert client.get(PREFIX + "briefs", headers=project).json() == []
+        with Session(engine) as session, session.begin():
+            grant = session.scalar(select(Assignment).filter_by(officer_id=identity["principal"]))
+            grant.active = False
+        assert client.get(PREFIX + "drafts", headers=contractor).json() == []
+        assert client.get(PREFIX + "drafts/" + draft["draft_id"], headers=contractor).status_code == 403
 
 
 def test_confirmation_atomic_permissions_and_concurrent_replay(officers, monkeypatch):
@@ -487,3 +509,81 @@ def test_fixture_membership_and_repeated_project_finance(setup):  # noqa: F811
             assert projects["SYN-P0002"]["city"] is projects["SYN-P0050"]["city"] is None
     finally:
         engine.dispose()
+
+
+def test_investigation_timeout_returns_dated_finance_and_rechecks_sources(officers, monkeypatch):
+    settings, _, tokens = officers
+    calls = []
+
+    async def timeout(prompt, *args, **kwargs):
+        calls.append(prompt)
+        raise TimeoutError
+
+    monkeypatch.setattr(OllamaClient, "generate_structured", timeout)
+    with client_for(settings) as client:
+        headers = {"Authorization": "Bearer " + tokens["project"]}
+        question = dict(level="project", key=PID, question="How much has this project spent?", conversation=True)
+        reply = client.post(PREFIX+"assistant", headers=headers, json=question)
+        assert reply.status_code == 200
+        answer = reply.json()
+        assert answer["inference"] == {"method": "dated_lookup", "error_code": "INTENT_TIMEOUT"}
+        assert "2,000,000" in answer["message"] and answer["sources"]
+        assert all(client.get(PREFIX+"evidence/"+str(r["evidence_id"]), headers=headers).status_code == 200
+                   for r in answer["sources"])
+        for invalid in [dict(level="state", key="UP"), dict(evidence_id=999999), dict(milestone_id="outside")]:
+            assert client.post(PREFIX+"assistant", headers=headers, json={**question, **invalid}).status_code == 403
+        assert len(calls) == 1
+
+
+def test_operator_preflight_does_not_grant_upload_access(officers):
+    settings, _, tokens = officers
+    with client_for(settings) as client:
+        url = "/api/v1/imports/inspections"
+        preflight = client.options(url, headers={"Origin": settings.cors_origins[0],
+            "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "x-operator-token"})
+        assert preflight.status_code == 200
+        assert client.post(url, headers={"Authorization": "Bearer "+tokens["state"]}).status_code == 403
+
+
+def test_audit_brief_freezes_officer_context_and_requires_authorized_approval(officers):
+    settings, _, tokens = officers
+    headers = {"Authorization": "Bearer "+tokens["project"]}
+    with client_for(settings) as client:
+        assert client.post(PREFIX+"audits/state/UP/brief", headers=headers).status_code == 403
+        response = client.post(PREFIX+"audits/project/"+PID+"/brief", headers=headers)
+        assert response.status_code == 200, response.text
+        b = response.json()
+        assert b["snapshot"]["officer"]["persona"] == "project"
+        route = PREFIX+"briefs/"+str(b["revision_id"])
+        assert client.get(route+"/preview", headers=headers).content.startswith(b"%PDF")
+        assert client.post(route+"/export", headers=headers).status_code == 409
+        assert client.get(PREFIX+"briefs", headers=headers).json()[0]["revision_id"] == b["revision_id"]
+        approval = dict(confirmed=True, expected_sha256=b["sha256"])
+        assert client.post(route+"/approve", headers=headers, json=approval).status_code == 200
+        pdf = client.post(route+"/export", headers=headers).content
+        assert pdf.startswith(b"%PDF") and client.post(route+"/export", headers=headers).content == pdf
+
+
+def test_shared_source_is_checked_against_every_project(officers):
+    settings, engine, tokens = officers
+    from app.ingestion.inspection_importer import InspectionImporter
+    from test_inspection_ingestion import pdf
+    seed_allocations(settings, "SYN-P2000")
+    raw = pdf(f"Project ID: {PID}\nInspection date: 2026-11-23\nMilestone ID: {MID}\n{MID}: Routine inspection.")
+    result = InspectionImporter(engine, settings.storage_directories[2]).import_bytes(raw, "shared.pdf")
+    assert result.status == "SUCCEEDED"
+    evidence_id = result.pages[0].evidence_id
+    headers = {"Authorization": "Bearer "+tokens["project"]}
+    with client_for(settings) as client:
+        assert client.get(PREFIX+f"evidence/{evidence_id}/pdf", headers=headers).content == raw
+    with Session(engine) as session, session.begin():
+        other = session.scalar(select(Project).filter_by(external_id="SYN-P2000"))
+        session.add(EvidenceAssociation(project_id=other.id, evidence_id=evidence_id, status="VERIFIED"))
+    headers = {"Authorization": "Bearer "+tokens["project"]}
+    with client_for(settings) as client:
+        assert client.get(PREFIX+"evidence/"+str(evidence_id), headers=headers).status_code == 403
+        assert client.get(PREFIX+f"evidence/{evidence_id}/pdf", headers=headers).status_code == 403
+        reply = client.post(PREFIX+"assistant", headers=headers,
+                            json=dict(level="project", key=PID, question="Explain this row", conversation=True,
+                                      evidence_id=evidence_id))
+        assert reply.status_code == 403

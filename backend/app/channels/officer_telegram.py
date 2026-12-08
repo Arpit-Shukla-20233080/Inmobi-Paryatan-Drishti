@@ -175,6 +175,8 @@ async def deliver_one(engine, settings, client, url):
 
 
 async def run(settings):
+    if settings.telegram_transport_mock:
+        raise ValueError("Use the jury transport mock for this synthetic outbox")
     if not settings.telegram_bot_token or not settings.telegram_delivery_enabled or not settings.officer_mode:
         raise ValueError("Configure officer mode, Telegram delivery and the test bot token")
     engine = create_sqlite_engine(settings.sqlite_url)

@@ -57,7 +57,7 @@ export default function Financials() {
     <PageHeader title="Financials" description="Portfolio expenditure, snapshot coverage and project budget exceptions.">
       <WorkspaceMeta envelope={portfolio.data} date={date}/>
       <Link className="button" to={assistantHref({date,riskWindow},{project:selectedQuery.data?.data.project_id,
-        preset:"finance",from:"financials"})}>Ask AI</Link>
+        preset:"finance",from:"financials"})}>AI Assistant</Link>
     </PageHeader>
     {portfolio.data&&<dl className="finance-totals">
       {[["Approved budget","approved_rupees"],["Total expenditure","spent_rupees"],["Remaining budget","remaining_rupees"],["Budget utilization","utilization_pct"]].map(([label,key])=><div key={key}><dt>{label}</dt><dd>{key==="utilization_pct"?formatPercent(portfolio.data.data[key]):<Money value={portfolio.data.data[key]}/>}</dd></div>)}

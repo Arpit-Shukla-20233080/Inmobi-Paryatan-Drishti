@@ -1,5 +1,5 @@
 import {useReview} from "../../context";
-import {createContext,useCallback,useContext,useRef,useState} from "react";
+import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import {askAssistant,warmAssistant} from "../../services/api";
 import {assistantQuestion,boundedContext,isReleased,QUESTION_LIMIT,requestFailure,safeCitations,scopeKey} from "./contracts";
@@ -13,6 +13,7 @@ export function AssistantSession({children}) {
   const [turns,setTurns]=useState([]),[draft,setDraft]=useState(""),[segment,setSegment]=useState(0);
   const [warm,setWarm]=useState(null);
   const active=useRef(null),warming=useRef(false),context=useRef({key:null,segment:0}),seenPreset=useRef(null);
+  useEffect(()=>()=>{active.current?.controller.abort();active.current=null;},[]);
   const update=useCallback((id,patch)=>setTurns(items=>items.map(item=>item.id===id?{...item,...patch}:item)),[]);
 
   const cancel=useCallback(()=>{

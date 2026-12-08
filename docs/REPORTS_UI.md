@@ -1,5 +1,9 @@
 # Reports workspace
 
+The Reports page offers **State audit**, **District audit**, and **City audit** above history and the brief editor. Choose a level, sign in with an assigned officer credential, select the jurisdiction and click **Generate audit report**. Signed-in officers also see the three choices in saved audit reports. The PDF retains the weekly brief format and jurisdiction-specific evidence.
+
+The dark workspace keeps original document pages on white paper. Draft preview reserves scrollbar space and swaps in a completed PDF page after resizing or zooming.
+
 Open `/reports` to create a brief or inspect saved report history. Overview offers portfolio setup, Project Intelligence offers its project scope, and Risk Radar offers a focused brief from an applicable handover finding. The selection carries stable IDs, review date and risk window. The backend assembles the facts.
 
 The editor shows dated monitoring findings, financial inputs, missing information, and exact source links. Open a citation to inspect its original row or PDF page. The return link restores the saved revision and unsaved action selections in browser memory. Review recommended actions and optionally add up to 240 printable characters of separated commentary. Save these choices as a new immutable draft before approval.
@@ -87,3 +91,7 @@ The recorded reviewer label belongs to the synthetic local demo. Formal evaluati
 The dependency check, ESLint and production build passed. Vitest passed 65 tests including the previous 58. Pytest passed 381 tests including the previous 372 and nine Phase 20 tests. It reported 18 existing Chroma deprecation warnings. The complete Playwright regression passed 40 cases with `PLAYWRIGHT_PHASE19_RUNTIME` pointing to a fresh isolated Phase 19 clone, including all 39 prior checks. The five-case offline report run and the one-case live report run passed. Their combined coverage was 45 distinct browser checks, with zero skips across the configured suites. The Phase 19 regression recaptured its existing screenshot and benchmark output paths. Its original run measurements remain recorded in its documentation and original live log.
 
 The final original-runtime verifier matched the 17 submission hashes, 13 stored-document hashes, 60 original vectors and all saved business-table digests at Alembic `0005`. It preserved the 12 projects, 21 milestones, 35 evidence records, 19 accepted observations, six canonical blockers, six extraction candidates, eight baseline alerts and 33 evaluation archives. Original report and processing-job lists remained empty.
+
+## Officer audit generation
+
+Choose **Generate audit report** on a jurisdiction audit, project or serious case. The server fills the dated Weekly Project Review Brief and freezes the principal, assignment, case event and source IDs. Preview the PDF, explicitly approve the revision and download it. Saved reports are available under **Reports**. Separate approved PDF layouts for the four officer levels are undefined in this checkout. [Officer walkthrough](OFFICER_JURY_UI.md)

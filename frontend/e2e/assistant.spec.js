@@ -100,7 +100,7 @@ test("live warm-up, contextual Qwen hybrid release, exact citations and bounded 
   const audit=await offline(page);
   await page.setViewportSize({width:1440,height:1040});
   await page.goto("/map?review_date=2026-11-24&risk_window_days=14&project_id=VAR-07&milestone_id=VAR-07-M2");
-  await page.getByRole("region",{name:"Selected project"}).getByRole("link",{name:"Ask AI about this project"}).click();
+  await page.getByRole("region",{name:"Selected project"}).getByRole("link",{name:"Open AI Assistant"}).click();
   await expect(page.getByText("Milestone context · VAR-07-M2",{exact:true})).toBeVisible();
   await expect(question(page)).toHaveValue("What evidence supports this monitoring decision?");
   expect(audit.requests.filter(item=>item.method==="POST").length).toBe(0);

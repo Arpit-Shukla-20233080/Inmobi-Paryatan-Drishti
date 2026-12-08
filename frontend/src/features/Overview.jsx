@@ -164,7 +164,7 @@ export default function Overview({mapOnly=false}) {
       description={displayDate+" · "+riskWindow+"-day inclusive handover window"}>
       <div className="page-labels"><span className="synthetic"><span/>Synthetic data</span><FreshnessIndicator status={freshness}/>
         <Link className="button" to={assistantHref({date,riskWindow},{project:chosen?.project_id,
-          preset:chosen?"explain":"handovers",from:mapOnly?"map":"overview"})}>Ask AI</Link>
+          preset:chosen?"explain":"handovers",from:mapOnly?"map":"overview"})}>AI Assistant</Link>
         {!mapOnly&&<Link className="button" to={"/reports?tab=create&review_date="+date+"&risk_window_days="+riskWindow}>Create portfolio brief</Link>}</div>
     </PageHeader>
     {summary.isPending&&<LoadingState/>}
@@ -199,7 +199,8 @@ export default function Overview({mapOnly=false}) {
             <button onClick={()=>focus(r.project_id,r.milestone_id)}><span className={"queue-rail "+(r.classification==="HIDDEN_HANDOVER_RISK"?"critical":"")}/>
             <span><strong>{r.milestone_id}</strong><small>{all.find(p=>p.project_id===r.project_id)?.district||"District unavailable"} · {r.classification==="HIDDEN_HANDOVER_RISK"?"Hidden GREEN":"Handover risk"}</small></span>
             <b>{r.days_remaining==null?"—":r.days_remaining+"d"}</b></button></li>)}</ol>:<p className="queue-empty">No matching handover alerts.</p>}
-        <Link to={"/risks?category=HANDOVERS&review_date="+date+"&risk_window_days="+riskWindow}>{label("Open Risk Radar")} →</Link></section>}
+        <div className="queue-links"><Link to={"/risks?category=HANDOVERS&review_date="+date+"&risk_window_days="+riskWindow}>{label("Open Risk Radar")} →</Link>
+          <Link to={"/officer?review_date="+date+"&risk_window_days="+riskWindow}>Review assigned cases →</Link></div></section>}
     </div>
     {!mapOnly&&<div className="review-tools"><details onToggle={event=>setHistoryOpen(event.currentTarget.open)}><summary>{label("Review history")}</summary>{historyOpen&&<ReviewReplay/>}</details>
       <Button onClick={()=>setMilestones(v=>!v)}>Milestone register</Button>

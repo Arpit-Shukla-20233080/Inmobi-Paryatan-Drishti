@@ -10,7 +10,6 @@ import {WindowFilter,readable} from "../investigation/shared";
 import {Answer,CitationList} from "./Answer";
 import {originHref,presets,QUESTION_LIMIT,questionsFor,safeCitations,scopeKey} from "./contracts";
 import {useAssistantSession} from "./session";
-import "./assistant.css";
 
 function useScope(context,dashboard) {
   const {date,riskWindow,params,search}=context;
@@ -104,7 +103,7 @@ function Composer({session,scope,disabled}) {
   const suggestions=questionsFor(scope);
   function fill(question) {session.setDraft(question);field.current?.focus();}
   return <div className="assistant-compose">
-    <details className="assistant-prompts" open>
+    <details className="assistant-prompts">
       <summary>Suggested questions</summary>
       <div>{suggestions.map(question=><Button key={question} onClick={()=>fill(question)}>{question}</Button>)}</div>
     </details>

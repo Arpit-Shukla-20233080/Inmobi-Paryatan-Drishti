@@ -166,7 +166,23 @@ class BriefFacts(Input):
     sources: list[Source]
 
 
+class OfficerBriefContext(Input):
+    principal: str
+    persona: str
+    jurisdiction: str
+    level: str
+    key: str
+    case_id: int | None = None
+    event_id: int | None = None
+    finding: str | None = None
+    owner: str | None = None
+    next_action: str | None = None
+    ack_due: str | None = None
+    evidence_ids: list[int] = Field(default_factory=list)
+
+
 class Snapshot(Input):
+    officer: OfficerBriefContext | None = None
     provenance: Literal["SYSTEM_DEMO"] | None = None
     schema_version: Literal["weekly-brief/1"] = "weekly-brief/1"
     configuration: Configure

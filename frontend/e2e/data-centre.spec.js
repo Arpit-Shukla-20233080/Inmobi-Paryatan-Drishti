@@ -118,7 +118,7 @@ if(runtime) test("real browser uploads resolve and open a handover risk and refr
   const position=await markerPosition();
   expect(position).toBeTruthy();
   await shot(dashboard,"dashboard-before");
-  await panel(assistant).getByRole("link",{name:"Ask AI about this project"}).click();
+  await panel(assistant).getByRole("link",{name:"Open AI Assistant"}).click();
   const question=assistant.getByRole("textbox",{name:/Ask about/});
   await expect(question).toBeVisible();
   const answers=assistant.getByRole("article",{name:"Assistant answer"});

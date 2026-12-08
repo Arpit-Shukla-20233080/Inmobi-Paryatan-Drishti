@@ -34,6 +34,13 @@ function pdfAssets() {
 export default defineConfig(({ mode }) => {
   const { FRONTEND_PORT = "5173" } = loadEnv(mode, envDir, "FRONTEND_PORT");
   const port = Number(FRONTEND_PORT);
+  const officerOnly=loadEnv(mode,envDir,"VITE_OFFICER_WORKSPACE").VITE_OFFICER_WORKSPACE==="true";
+  const workspaceOrigin=officerOnly?"":loadEnv(mode,envDir,"OFFICER_API_ORIGIN").OFFICER_API_ORIGIN;
+  if(workspaceOrigin){
+    const url=new URL(workspaceOrigin);
+    if(!["http:","https:"].includes(url.protocol)||!["127.0.0.1","localhost","[::1]"].includes(url.hostname)||url.origin!==workspaceOrigin)
+      throw new Error("OFFICER_API_ORIGIN must be an exact loopback origin");
+  }
   const apiUrl = new URL(loadEnv(mode, envDir, "VITE_API_BASE_URL").VITE_API_BASE_URL || "http://127.0.0.1:8000");
   if (!["localhost","127.0.0.1","[::1]"].includes(apiUrl.hostname) ||
       !["http:","https:"].includes(apiUrl.protocol) || apiUrl.username || apiUrl.password) {
@@ -47,13 +54,17 @@ export default defineConfig(({ mode }) => {
   };
   const previewPolicy = headers["Content-Security-Policy"] +
     "; default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:;" +
-    " style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob: data:; connect-src 'self' " + apiUrl.origin;
+    " style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob: data:; connect-src 'self' " + [apiUrl.origin,workspaceOrigin].filter(Boolean).join(" ");
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("FRONTEND_PORT must be a valid port");
   }
   return {
     plugins: [react(), tailwind(), pdfAssets()],
     envDir,
+    define: {
+      "import.meta.env.VITE_OFFICER_WORKSPACE": JSON.stringify(loadEnv(mode, envDir, "VITE_OFFICER_WORKSPACE").VITE_OFFICER_WORKSPACE || "false"),
+      "import.meta.env.OFFICER_API_ORIGIN": JSON.stringify(workspaceOrigin || ""),
+    },
     envPrefix: ["VITE_API_BASE_URL", "VITE_ASSISTANT_"],
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
     server: { host: "127.0.0.1", port, strictPort: true, headers,

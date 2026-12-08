@@ -25,6 +25,16 @@ async function request(config, envelope = true) {
   return envelope ? parseEnvelope(response.data) : response.data;
 }
 export const read = (url, params, signal, envelope) => request({url,params,signal},envelope);
+const officerBase = import.meta.env.OFFICER_API_ORIGIN ? import.meta.env.OFFICER_API_ORIGIN + "/api/v1" : api.defaults.baseURL;
+export const operatorJob = (path,token,date,body,signal) => request({baseURL:officerBase,
+  url:"/"+path,method:body?"POST":"GET",params:{review_date:date},data:body,signal,
+  headers:{"X-Operator-Token":token},timeout:60000});
+export const officerHealth = signal => request({baseURL:officerBase,url:"/health/ready",signal},false);
+export function scopedOperation(path,token,{body,params,signal,pdf=false}={}) {
+  return request({baseURL:officerBase,url:"/officer/"+path,method:body===undefined?"GET":"POST",data:body,params,signal,
+    headers:{Authorization:"Bearer "+token},timeout:path==="assistant"?195000:120000,
+    responseType:pdf?"blob":"json"},false);
+}
 export const writeReport = (url,data,token) => request({url,method:"POST",data,
   headers:token?{"X-Operator-Token":token}:undefined});
 export async function reportPdf(url,signal) {

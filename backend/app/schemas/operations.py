@@ -57,8 +57,16 @@ class OfficerApproval(Wire):
 
 class Transition(Wire):
     expected_event: RevisionNumber
-    action: Literal["acknowledge", "resolve"]
+    action: Literal["acknowledge", "resolve", "refer"]
+    confirmed: Literal[True] | None = None
     note: Annotated[str, Field(min_length=1, max_length=240)]
+
+
+Topic = Literal["finding", "impact", "steps", "authority", "precedent", "finance", "sources", "unknown"]
+
+
+class InvestigationIntent(Wire):
+    topic: Topic
 
 
 class MetricQuestion(Wire):
@@ -68,6 +76,10 @@ class MetricQuestion(Wire):
     question: Text | None = None
     language: Language = "en"
     case_id: Annotated[int, Field(gt=0)] | None = None
+    conversation: bool = False
+    previous_topic: Topic | None = None
+    milestone_id: Key | None = None
+    evidence_id: Annotated[int, Field(gt=0)] | None = None
 
 
 class MetricIntent(Wire):

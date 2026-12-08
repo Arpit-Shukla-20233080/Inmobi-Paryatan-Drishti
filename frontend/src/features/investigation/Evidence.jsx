@@ -125,7 +125,7 @@ export default function Evidence() {
           {cited&&<Link to={assistantHref(cited.turn.scope,{project:cited.turn.scope.project,milestone:cited.turn.scope.milestone})}>Return to conversation</Link>}
           {source.project_id&&<Link to={link(projectPath(source.project_id),{milestone_id:relatedMilestone,tab:"evidence"})}>Project evidence and comparison</Link>}
           {source.project_id&&source.association_status==="VERIFIED"&&<Link to={assistantHref({date,riskWindow:params.risk_window_days},
-            {project:source.project_id,milestone:relatedMilestone,preset:"inspection",from:"evidence",evidence:id})}>Ask AI</Link>}
+            {project:source.project_id,milestone:relatedMilestone,preset:"inspection",from:"evidence",evidence:id})}>AI Assistant</Link>}
           {riskId&&risk.data?.data&&<Link to={link("/risks",{risk_id:riskId,project_id:risk.data.data.project_id,milestone_id:risk.data.data.milestone_id})}>Return to risk</Link>}
           {originalLink&&<a className="button" target="_blank" rel="noreferrer" href={originalLink}>Open original document</a>}
         </div>

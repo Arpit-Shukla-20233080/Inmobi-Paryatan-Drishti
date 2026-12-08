@@ -156,6 +156,15 @@ def render_pdf(snapshot,report_id,version,*,approved_at=None,approver=None,needs
              tagged("Synthetic demonstration data","— fictional records.","meta")]
     if not approved_at:
         story.append(tagged("DRAFT — NOT APPROVED","Refresh required." if needs_refresh else "Officer review pending."))
+    if snapshot.officer:
+        officer = snapshot.officer
+        story.append(p(f"{officer.persona.title()} officer | {officer.jurisdiction} | {officer.key}", "meta"))
+        if officer.case_id:
+            story.append(p(f"Case {officer.case_id}, event {officer.event_id}: {officer.finding} | "
+                           f"{officer.owner or 'Vacant'} | {officer.next_action} | "
+                           f"Acknowledge by {officer.ack_due or 'no active deadline'}", "meta"))
+            if officer.evidence_ids:
+                story.append(p("Case evidence IDs: " + ", ".join(map(str, officer.evidence_ids)), "meta"))
     facts = snapshot.facts
     cards = [(len(facts.project_ids),"Projects"),(facts.milestones,"Milestones"),(facts.upcoming,"Handover risks"),
              (facts.hidden_green,"Hidden GREEN"),(facts.insufficient,"Insufficient evidence")]
@@ -200,7 +209,7 @@ def render_pdf(snapshot,report_id,version,*,approved_at=None,approver=None,needs
     story.append(p(f"Monitoring revision {revision}  |  Applicable source revision {snapshot.data_revision.split('/',1)[0]}","meta"))
     if approved_at:
         story.append(tagged("Approved in local demo",
-            f"{approver} (self-declared) | {approved_at:%Y-%m-%d %H:%M UTC}.","meta"))
+            f"{approver} ({'authenticated officer' if snapshot.officer else 'self-declared'}) | {approved_at:%Y-%m-%d %H:%M UTC}.","meta"))
     target = BytesIO()
     try:
         doc = SimpleDocTemplate(target,pagesize=A4,leftMargin=MARGIN,rightMargin=MARGIN,

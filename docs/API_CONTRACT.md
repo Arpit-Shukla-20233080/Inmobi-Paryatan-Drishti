@@ -122,6 +122,18 @@ Amit and Arpit review changes to this shared boundary. For an across-layer chang
 
 ## Authenticated officer operations
 
+The scoped browser workspace uses the bearer API’s raw JSON responses. The additive `GET /officer/session` gives the principal, role, language and active assignments. `GET /officer/drafts` lists the principal’s draft IDs in currently assigned projects. Inbox events include the external project, district and case category. Case detail adds the external project and an `actionable` flag for the displayed event. The write endpoint independently checks the current event and assignment. Audit `open_events` pairs open event IDs with case IDs and states.
+
+`GET /officer/briefs` lists case-linked revisions created on the review date in the officer's territory. `GET /officer/briefs/{rid}` checks every linked project and reopens the exact immutable snapshot. Approval uses the displayed digest. Export returns its frozen PDF. The [jury runbook](OFFICER_JURY_UI.md) describes the navigation and credentials.
+
 Migration 0009 adds an opt-in, authenticated officer API for dated audits, evidence, typed field intake, case history, officer inbox, metric answers and revision-specific briefs. The prefix is `/api/v1/officer`. In officer mode the shared operator capability is reserved for legacy administrative access. The mobile polling adapter uses the same case and intake services. [Endpoints, authorization and examples](OFFICER_BACKEND.md#http-and-data-contracts)
 
 Officer draft responses include `project` and a localized `clarifications` object keyed by missing field. The optional `fields.reported_amount_rupees` accepts a nonnegative whole-rupee JSON integer up to 9,007,199,254,740,991. Older drafts can omit the field. An officer inbox rechecks the recorded assignment against the current category and jurisdiction before returning each dated item. [Tested UI endpoints and response fields](OFFICER_ACCEPTANCE.md#ui-integration)
+
+### Officer investigations and reports
+
+Under `/api/v1/officer`, `POST assistant` accepts the optional `conversation` flag, `previous_topic`, `milestone_id` and `evidence_id` alongside dated jurisdiction and case context. Conversation responses have a topic, direct message, notes, verified sources, dated events and local inference diagnostics. The prior metric contract remains available. A changed case during inference returns 409. The server checks all project associations, dates and sources before release. `GET evidence/{id}/pdf` serves a hash-checked inspection when every page in the original is eligible for that officer and date. Evidence detail includes unconfirmed extraction reasons.
+
+`POST audits/{level}/{key}/brief` generates the authenticated audit draft. `POST cases/{id}/brief` binds the selected case event. `GET briefs/{revision}/preview` returns the watermarked draft or approved PDF through the existing report service. `GET briefs` includes dated authorized audit drafts and prior case briefs. Approve and export retain their digest, revision, lineage and confirmation checks.
+
+The case view exposes active eligible escalation and action authority. The additional `refer` transition requires `confirmed: true`, a reviewed event, a note, an acknowledged S11 utility filing and an eligible higher recipient under `synthetic-s11-referral/1`. The outbox view includes the source event ID, transport, state and attempt count. Operator uploads and job polling continue to require a separate local operator capability in officer mode.

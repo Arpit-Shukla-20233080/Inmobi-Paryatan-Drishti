@@ -82,7 +82,7 @@ export default function Directory() {
     {key:"map",label:"Actions",render:p=><><Link className="invest-map-link" aria-label={"Show "+p.project_id+" on map"}
       to={link("/map",{project_id:p.project_id})}><MapPin size={15} aria-hidden="true"/> Map</Link>
       <small><Link to={assistantHref({date,riskWindow},{project:p.project_id,preset:"explain",from:"projects"})}
-        aria-label={"Ask AI about "+p.project_id}>Ask AI</Link></small></>},
+        aria-label={"AI Assistant for "+p.project_id}>AI Assistant</Link></small></>},
   ];
   const categoryNeedsRisks=category&&!supportedDecisions.has(category);
   const error=[inventory,filtered,categoryNeedsRisks&&risks].find(query=>query?.isError);

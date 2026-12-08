@@ -327,21 +327,25 @@ def document_content(document_id: Number,read: Reading):
                 raise JobError("EVIDENCE_OUTSIDE_CUTOFF",404)
             verify_source(session,row)
             return Response(row.page_text, media_type="text/plain", headers={"Cache-Control":"no-store"})
-        root = read.settings.storage_directories[2]
-        path = root/doc.storage_ref
-        try:
-            if path.resolve()!=path or root not in path.parents or not path.is_file() or doc.size_bytes>32*1024*1024:
-                raise OSError
-            with path.open("rb") as stream:
-                body = stream.read(doc.size_bytes+1)
-            if len(body)!=doc.size_bytes or sha256(body).hexdigest()!=doc.sha256:
-                raise OSError
-        except OSError:
-            raise JobError("SOURCE_STORAGE_UNAVAILABLE",503,retryable=True) from None
-        pdf = doc.document_type=="INSPECTION_PDF"
-        return Response(body,media_type="application/pdf" if pdf else "text/csv",headers={
-            "Content-Disposition":f'{"inline" if pdf else "attachment"}; filename="source-{doc.id}.{"pdf" if pdf else "csv"}"',
-            "X-Content-Type-Options":"nosniff","Cache-Control":"no-store"})
+        return stored_document_response(doc, read)
+
+
+def stored_document_response(doc, read):
+    root = read.settings.storage_directories[2]
+    path = root/doc.storage_ref
+    try:
+        if path.resolve()!=path or root not in path.parents or not path.is_file() or doc.size_bytes>32*1024*1024:
+            raise OSError
+        with path.open("rb") as stream:
+            body = stream.read(doc.size_bytes+1)
+        if len(body)!=doc.size_bytes or sha256(body).hexdigest()!=doc.sha256:
+            raise OSError
+    except OSError:
+        raise JobError("SOURCE_STORAGE_UNAVAILABLE",503,retryable=True) from None
+    pdf = doc.document_type=="INSPECTION_PDF"
+    return Response(body,media_type="application/pdf" if pdf else "text/csv",headers={
+        "Content-Disposition":f'{"inline" if pdf else "attachment"}; filename="source-{doc.id}.{"pdf" if pdf else "csv"}"',
+        "X-Content-Type-Options":"nosniff","Cache-Control":"no-store"})
 
 
 @router.get("/evidence/{evidence_id}",response_model=Envelope[FieldEvidence | ExactEvidence])

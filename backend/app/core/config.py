@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     officer_mode: bool = False
     officer_ack_days: int = Field(2, ge=1, le=30)
     telegram_delivery_enabled: bool = False
+    telegram_transport_mock: bool = False
     telegram_bot_token: SecretStr | None = None
     backend_host: str = "127.0.0.1"
     backend_port: int = Field(8000, ge=1, le=65535)

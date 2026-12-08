@@ -1,3 +1,4 @@
+import { ProjectReportAction } from "../officer/ReportAction";
 import {localLabel} from "../../lib/workspaceLanguage";
 import {TriageButton} from "../dashboard/ProjectPanel";
 import {ProjectIntelligence} from "./Intelligence";
@@ -97,10 +98,11 @@ export default function Project({drawerId}={}) {
     {drawerId&&<Link className="drawer-full-link" to={link(projectPath(projectId),{tab,milestone_id:requested})}>{localLabel(language,"Open full page")} ↗</Link>}
     {(!drawerId||tab==="actions")&&<div className="invest-actions"><Link to={link("/projects")}>Project directory</Link>
       <Link to={link("/map",scope)}>Show on project map</Link>
+      <Link to={link("/officer/audits/project/"+encodeURIComponent(projectId))}>Open project audit</Link>
       <Link to={link("/risks",{project_id:projectId})}>Project risks</Link>
-      <Link to={link("/reports",{tab:"create",project_id:projectId})}>Create project brief</Link>
+      <ProjectReportAction project={projectId}/>
       <Link className="button" to={assistantHref({date,riskWindow},{project:projectId,milestone:tab==="overview"?null:chosen?.milestone_id,
-        preset:"explain",from:"project"})}>Ask AI</Link>
+        preset:"explain",from:"project"})}>AI Assistant</Link>
     </div>}
     <Tabs items={tabs} value={tab} onChange={next=>set({tab:next})}/>
     {tab==="overview"&&<Card><SectionHeader title="Project summary"/>
@@ -139,7 +141,7 @@ export default function Project({drawerId}={}) {
     {tab==="actions"&&<Card><SectionHeader title="Project actions"/><div className="invest-actions">
       <TriageButton id={projectId} date={date} onFinish={drawerId?()=>update({inspect:null,inspectTab:null,inspectMilestone:null}):undefined}/>
       <Link to={link("/data",{tab:"field-intake",project_id:projectId,milestone_id:chosen?.milestone_id})}>Open field intake</Link>
-      <Link to={link("/reports",{tab:"create",project_id:projectId})}>Create project brief</Link>
+      <ProjectReportAction project={projectId}/>
       </div></Card>}
     {tab==="financials"&&<FinancialRecord record={financial}/>}
     {tab!=="blockers"&&blockers.isError&&<InlineAlert>Canonical blocker history is unavailable.</InlineAlert>}

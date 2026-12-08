@@ -81,7 +81,7 @@ test("district and project synchronized with risk filters and source preview",as
   await expect(panel.getByText("Register GREEN",{exact:true})).toBeVisible();
   await expect(panel.getByText("Hidden handover risk",{exact:true})).toBeVisible();
   await expect(panel.getByText("2026-11-30").first()).toBeVisible();
-  await expect(panel.getByRole("link",{name:"Ask AI about this project"})).toHaveAttribute("href",/project_id=VAR-07.*milestone_id=VAR-07-M2/);
+  await expect(panel.getByRole("link",{name:"Open AI Assistant"})).toHaveAttribute("href",/project_id=VAR-07.*milestone_id=VAR-07-M2/);
   await panel.scrollIntoViewIfNeeded();
   await capture(page,"var07",false);
   await panel.getByRole("button",{name:/Page 2/}).click();

@@ -2,7 +2,7 @@ import {CommandPalette} from "./features/CommandPalette";
 import {languages, localLabel} from "./lib/workspaceLanguage";
 import {lazy,Suspense,useEffect,useState} from "react";
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
-import {Link,NavLink,Outlet,Route,Routes,useLocation,useSearchParams} from "react-router";
+import {Link,NavLink,Navigate,Outlet,Route,Routes,useLocation,useNavigate,useSearchParams} from "react-router";
 import {Activity,BarChart3,Boxes,CalendarDays,Database,FileText,LayoutDashboard,Map,Menu,
   PanelLeftClose,PanelLeftOpen,ShieldCheck,Sparkles} from "lucide-react";
 import {ReviewContext,useReview} from "./context";
@@ -12,6 +12,7 @@ import {investigationLink,readContext} from "./features/investigation/navigation
 import {CopilotDock} from "./features/assistant/CopilotDock";
 import {AssistantSession} from "./features/assistant/session";
 import {ProcessingSession} from "./features/data-management/session";
+const OfficerWorkspace=lazy(()=>import("./features/officer/Workspace"));
 const Overview=lazy(()=>import("./features/Overview"));
 const Directory=lazy(()=>import("./features/investigation/Directory"));
 const Project=lazy(()=>import("./features/investigation/Project"));
@@ -24,7 +25,7 @@ const Reports=lazy(()=>import("./features/reports/Reports"));
 const navigation=[
   ["/","Overview",LayoutDashboard],["/map","Project Map",Map],["/projects","Projects",Boxes],
   ["/risks","Risk Radar",Activity],["/financials","Financials",BarChart3],
-  ["/assistant","AI Assistant",Sparkles],["/data","Data Centre",Database],["/reports","Reports",FileText],
+  ["/assistant","AI Assistant",Sparkles],["/data","Data Centre",Database],["/reports","Reports",FileText],["/officer","Officer inbox",ShieldCheck],
 ];
 function Navigation({close}) {
   const context=useReview();
@@ -54,7 +55,7 @@ function Shell() {
   const closeProject=()=>setSelection(prev=>{const next=new URLSearchParams(prev);for(const key of ["inspect","inspectTab","inspectMilestone"])next.delete(key);return next;},{replace:true});
   const title=pathname.startsWith("/evidence/")?"Original evidence":
     navigation.find(([path])=>path==="/" ? pathname==="/" : pathname===path||pathname.startsWith(path+"/"))?.[1]||"Page unavailable";
-  const {date,setDate,copilotOpen,setCopilotOpen,language,setLanguage}=useReview();
+  const {date,setDate,copilotOpen,setCopilotOpen,language,setLanguage,officerSession}=useReview();
   const actionsQuery=useRead("/agent/actions",{status:"PENDING_APPROVAL",limit:10,review_date:date});
   const pendingActions=actionsQuery.data?.data?.pending_count??actionsQuery.data?.data?.total;
 
@@ -71,13 +72,13 @@ function Shell() {
       <div className="top-tools"><span className="header-date"><CalendarDays size={17}/><DateFilter value={date} onChange={setDate}/></span>
       <CommandPalette/><select aria-label="Workspace language" value={language} onChange={event=>setLanguage(event.target.value)}>{Object.entries(languages).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
       <SystemStatus/><button type="button" className="copilot-trigger" aria-expanded={copilotOpen} onClick={()=>setCopilotOpen(v=>!v)}>
-        <Sparkles size={15} aria-hidden="true"/> {localLabel(language,"AI Copilot")}
+        <Sparkles size={15} aria-hidden="true"/> {localLabel(language,"AI Assistant")}
         {pendingActions>0&&<span className="copilot-count">{pendingActions}</span>}
       </button></div></header>
       <Drawer title="Navigation" open={drawer} onClose={()=>showDrawer(false)}><Navigation close={()=>showDrawer(false)}/></Drawer>
       <main id="main-content" tabIndex={-1}><Suspense fallback={<LoadingState/>}><Outlet/></Suspense></main>
       {inspect&&<Dialog title={localLabel(language,"Project intelligence")} className="project-sheet" closeLabel="Close project" open onClose={closeProject}><Suspense fallback={<LoadingState/>}><Project drawerId={inspect}/></Suspense></Dialog>}
-      <CopilotDock open={copilotOpen} onClose={()=>setCopilotOpen(false)}/>
+      <CopilotDock open={copilotOpen&&!officerSession} onClose={()=>setCopilotOpen(false)}/>
       <footer className="workspace-footer">Prototype for the Directorate of Tourism, UP · Synthetic data · local-evidence/1 Zero-Trust Engine</footer>
     </div></div>;
 }
@@ -88,6 +89,8 @@ export default function App() {
   const [client]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:(count,error)=>count<1&&error.retryable===true,
     refetchOnWindowFocus:false}}}));
   const [params,setParams]=useSearchParams();
+  const scoped=import.meta.env.VITE_OFFICER_WORKSPACE==="true";
+  const [officerSession,setOfficerSession]=useState(null);
   const {date,riskWindow}=readContext(params);
   function update(key,value) {
     const next=new URLSearchParams(params);
@@ -97,16 +100,31 @@ export default function App() {
   const [district,setDistrict]=useState(null),[selected,setSelected]=useState(null);
   const [filters,setFilters]=useState({search:"",category:"ALL",register:"ALL"});
   const [copilotOpen,setCopilotOpen]=useState(false);
+  const navigate=useNavigate(), location=useLocation();
+  function openAssistant(value) {
+    const open=typeof value==="function"?value(copilotOpen):value;
+    if(!open || !officerSession) {setCopilotOpen(open);return;}
+    const project=location.pathname.match(/^\/projects\/([^/]+)$/)?.[1] || params.get("inspect") || params.get("project_id") || selected;
+    const context=location.pathname.startsWith("/officer/")?{}:project?
+      {level:"project",key:project,milestone_id:params.get("milestone_id")||params.get("inspectMilestone"),evidence_id:params.get("evidence_id")}:
+      district?{level:"district",key:district}:{};
+    navigate(investigationLink("/officer/assistant",{date,riskWindow},context));
+  }
   return <QueryClientProvider client={client}><ReviewContext.Provider value={{
     date,setDate:value=>update("review_date",value),riskWindow,setRiskWindow:value=>update("risk_window_days",value),
-    district,setDistrict,selected,setSelected,filters,setFilters,copilotOpen,setCopilotOpen,language,setLanguage}}>
-    <ProcessingSession><AssistantSession><Routes><Route element={<Shell/>}><Route index element={<Overview/>}/><Route path="map" element={<Overview mapOnly/>}/>
+    officerSession,district,setDistrict,selected,setSelected,filters,setFilters,copilotOpen,setCopilotOpen:openAssistant,language,setLanguage}}>
+    {scoped?<Routes><Route path="officer/*" element={<Suspense fallback={<LoadingState/>}><OfficerWorkspace/></Suspense>}/><Route path="*" element={<Navigate replace to={"/officer?"+params}/>}/></Routes>:<ProcessingSession><AssistantSession key={officerSession?.user.principal||"portfolio"}><Routes><Route element={<Shell/>}><Route index element={<Overview/>}/><Route path="map" element={<Overview mapOnly/>}/>
+      <Route path="officer/*" element={<OfficerWorkspace embedded session={officerSession} onSession={s=>{setCopilotOpen(false);setOfficerSession(s);}}/>}/>
       <Route path="projects" element={<Directory/>}/><Route path="projects/:projectId" element={<Project/>}/>
       <Route path="risks" element={<Risks/>}/><Route path="financials" element={<Financials/>}/>
       <Route path="evidence/:evidenceId" element={<Evidence/>}/>
-      <Route path="assistant" element={<Assistant/>}/>
+      <Route path="assistant" element={officerSession?<Navigate replace to={investigationLink("/officer/assistant",{date,riskWindow},{
+        level:params.get("project_id")?"project":district?"district":undefined,key:params.get("project_id")||district,
+        milestone_id:params.get("milestone_id"),evidence_id:params.get("evidence_id")})}/>:<Assistant/>}/>
       <Route path="data" element={<DataCentre/>}/>
-      <Route path="reports" element={<Reports/>}/>
+      <Route path="reports" element={officerSession?<Navigate replace to={params.get("project_id")?
+        investigationLink("/officer/audits/project/"+encodeURIComponent(params.get("project_id")),{date,riskWindow}):
+        investigationLink("/officer/briefs",{date,riskWindow})}/>:<Reports/>}/>
       <Route path="*" element={<><PageHeader title="Page unavailable"/><Card><EmptyState title="Unknown route"><Link to="/">Return to overview</Link></EmptyState></Card></>}/>
-    </Route></Routes></AssistantSession></ProcessingSession></ReviewContext.Provider></QueryClientProvider>;
+    </Route></Routes></AssistantSession></ProcessingSession>}</ReviewContext.Provider></QueryClientProvider>;
 }

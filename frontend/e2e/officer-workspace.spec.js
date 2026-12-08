@@ -60,6 +60,17 @@ for(const width of [390,1440]){
   });
 }
 
+test("the portfolio opens officer access in its own sidebar at the current date",async({page})=>{
+  await fixture(page);
+  await page.goto("/?review_date=2026-11-21&risk_window_days=21");
+  const origin=new URL(page.url()).origin;
+  await page.getByRole("link",{name:"Review assigned cases"}).click();
+  await expect(page).toHaveURL(origin+"/officer?review_date=2026-11-21&risk_window_days=21");
+  await expect(page.getByLabel("Session credential")).toBeVisible();
+  await page.getByRole("navigation",{name:"Primary navigation"}).getByRole("link",{name:"Overview"}).click();
+  await expect(page.getByRole("heading",{name:"Portfolio Overview"})).toBeVisible();
+});
+
 test("district selection opens a URL-backed project drawer and preserves map context",async({page})=>{
   await fixture(page);
   await page.goto("/map?review_date=2026-11-24");
@@ -76,4 +87,60 @@ test("district selection opens a URL-backed project drawer and preserves map con
   await entry.click();
   await page.keyboard.press("Escape");
   await expect(entry).toBeFocused();
+});
+
+
+test("fresh dashboard exposes the assistant composer and recovers from a busy first ask",async({page})=>{
+  await fixture(page);
+  let requests=0;
+  await page.route("**/api/v1/assistant/ask",route=>{
+    requests++;
+    return route.fulfill({status:429,json:{error:{code:"ASSISTANT_BUSY",message:"Local queue full"},retryable:true}});
+  });
+  await page.setViewportSize({width:1280,height:720});
+  await page.goto("/");
+  await page.getByRole("button",{name:/AI Assistant/}).first().click();
+  const dock=page.getByRole("complementary",{name:"AI Assistant"});
+  await expect(dock).toHaveCSS("position","fixed");
+  const send=dock.getByRole("button",{name:"Run AI command"});
+  await expect(send).toBeInViewport();
+  await dock.getByLabel("Ask AI Assistant").fill("What requires attention?");
+  await send.click();
+  await expect(dock.getByRole("alert")).toContainText("busy");
+  await dock.getByRole("button",{name:"Retry question"}).click();
+  await expect.poll(()=>requests).toBe(2);
+});
+
+
+test("signed-in dashboard, directory and case enter the authorized assistant (transport fixture)",async({page})=>{
+  const publicCalls=await fixture(page), scoped=[];
+  await page.route("**/api/v1/officer/**",async route=>{
+    const request=route.request(), endpoint=new URL(request.url()).pathname.split("/officer/")[1];
+    expect(request.headers().authorization).toBe("Bearer synthetic-browser-credential");
+    let data;
+    if(endpoint==="session") data={principal:"test-state",role:"officer",language:"en",assignments:[{level:"state",key:"UP",category:"*"}]};
+    if(endpoint==="cases/7") data={condition:"blocker/1",category:"Structural QA",project,milestone,actionable:false,
+      history:[{event_id:42,state:"REVIEW",recipient:"test-state",facts:{severity:"HIGH",inputs:{},routing:{},policy:"officer-review/1"}}]};
+    if(endpoint==="delivery") data={enabled:false,recent:[]};
+    if(endpoint==="assistant"){const body=request.postDataJSON();scoped.push(body);
+      data={topic:"finding",message:"Verified fixture observation",notes:[],events:[],sources:[],inference:{method:"dated_lookup"}};}
+    await route.fulfill({json:data||[]});
+  });
+  await page.goto("/officer/cases/7?review_date=2026-11-24");
+  await page.getByLabel("Session credential").fill("synthetic-browser-credential");
+  await page.getByRole("button",{name:"Sign in",exact:true}).click();
+  await page.getByLabel("Assistant question").fill("What is wrong here?");
+  await page.getByRole("button",{name:"Send question"}).click();
+  await expect(page.getByText("Verified fixture observation")).toBeVisible();
+  await page.locator(".topbar").getByRole("button",{name:/AI Assistant/}).click();
+  await expect(page.getByText("Verified fixture observation")).toBeVisible();
+  expect(scoped[0]).toMatchObject({case_id:7,milestone_id:milestone,key:project,conversation:true});
+  await page.getByRole("navigation",{name:"Primary navigation"}).getByRole("link",{name:"Projects",exact:true}).click();
+  await page.getByRole("link",{name:"AI Assistant for "+project,exact:true}).click();
+  await page.getByLabel("Assistant question").fill("What requires attention?");
+  await page.getByRole("button",{name:"Send question"}).click();
+  await expect(page.getByText("Verified fixture observation")).toBeVisible();
+  expect(scoped[1]).toMatchObject({key:project,level:"project",conversation:true});
+  expect(scoped[1].case_id).toBeUndefined();
+  expect(publicCalls.some(c=>c.path==="/assistant/ask")).toBe(false);
 });

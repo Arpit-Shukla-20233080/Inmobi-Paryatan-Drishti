@@ -64,7 +64,7 @@ function RiskDetail({risk,envelope,date,archived=false}) {
       {!archived&&risk.milestone_id&&["HIDDEN_HANDOVER_RISK","OTHER_HANDOVER_RISK"].includes(risk.classification)&&
         <Link to={link("/reports",{tab:"create",scope:"priorities",milestone_id:risk.milestone_id,risk_id:risk.risk_id})}>Create focused brief</Link>}
       <Link to={assistantHref({date,riskWindow},{project:risk.project_id,milestone:risk.milestone_id,
-        preset:"explain",from:"risks",risk:risk.risk_id})}>Ask AI</Link>
+        preset:"explain",from:"risks",risk:risk.risk_id})}>AI Assistant</Link>
     </div>
   </Card>;
 }

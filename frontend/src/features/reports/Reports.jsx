@@ -5,6 +5,7 @@ import {Link,useNavigate} from "react-router";
 import {Button,Card,EmptyState,ErrorState,InlineAlert,LoadingState,PageHeader,Pagination,SectionHeader,Table} from "../../components/ui";
 import {queryKey,useDashboard,useRead} from "../../services/queries";
 import {positiveId,useInvestigation} from "../investigation/navigation";
+import {AuditLevels} from "./AuditLevels";
 import {ReportBuilder} from "./ReportBuilder";
 import {ReportReview} from "./ReportReview";
 import {reportPath,reportTime,status} from "./presentation";
@@ -57,9 +58,10 @@ export default function Reports() {
       review_date:item.review_date,risk_window_days:item.risk_window_days}));
   }
   return <div className="reports">
-    <PageHeader title="Reports" description="Prepare a weekly project review brief from original monitoring evidence.">
+    <PageHeader title="Reports" description="Create a jurisdiction audit or review a saved project brief.">
       <span className="synthetic"><span/> Synthetic data · Local operation</span>
     </PageHeader>
+    <AuditLevels/>
     <nav className="tab-row" aria-label="Report views">
       <Button aria-pressed={!creating&&!report} onClick={()=>context.set({tab:null,report:null,revision:null})}>Report history</Button>
       <Button aria-pressed={creating} onClick={()=>context.set({tab:"create",report:null,revision:null})}>Create review brief</Button>

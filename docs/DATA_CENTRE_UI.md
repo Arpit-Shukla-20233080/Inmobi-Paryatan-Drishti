@@ -139,3 +139,7 @@ The workspace targets the local, single-worker synthetic demonstration. Larger l
 | `.\backend\.venv\Scripts\python.exe scripts/verify_phase15_runtime.py` | Passed before and after browser verification. Alembic `0005`, all business-table digests and 33 evaluation archives, 17 submission hashes, 13 stored documents and 60 vectors matched the original baseline. The original job list remained empty. |
 
 The isolation and regression runs reported zero skipped tests. The Playwright results file recorded a passed run with an empty failure list. Windows PowerShell surfaced Node's color-environment warning while redirecting stderr. The full Playwright test summary reported 38 passes.
+
+## Uploading inside the officer workspace
+
+**Operator uploads** uses the existing loopback inspection intake and job API with a separate operator credential. The job URL survives reload. Stage outcomes, extraction review and source links come from the persisted job. Publication evaluates the affected officer cases in the risk transaction. The assigned officer can open the report page from the inbox and inspect the linked outbox delivery. [Synthetic S01 fixture and replay](OFFICER_JURY_UI.md)

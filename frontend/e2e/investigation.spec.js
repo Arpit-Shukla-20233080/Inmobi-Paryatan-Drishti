@@ -205,7 +205,7 @@ test("map, project, risk and evidence deep links preserve context through back, 
   await expect(page.getByRole("table",{name:"Original CSV data row 7"})).toBeVisible();
   await expect(pageCanvas(page,2)).toBeVisible();
   await shot(page,"evidence-comparison");
-  await page.getByRole("link",{name:"Ask AI",exact:true}).click();
+  await page.getByRole("link",{name:"AI Assistant",exact:true}).click();
   await expect(page.getByText("Milestone context · VAR-07-M2")).toBeVisible();
   expect(audit.mutations).toEqual([]);
 });

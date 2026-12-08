@@ -1,5 +1,7 @@
 # Architectural decisions
 
+The authenticated UI has its own in-memory query client per sign-in and sends bearer credentials only to the scoped operations API. The legacy operator workspace remains available as a separate entry point. The jury runtime migrates a backup of an imported synthetic database and takes statewide city membership from its register before seeding assignments. The original V2 membership fixture still applies to V2.
+
 The statewide synthetic demo uses an independent register, inspection store and search index. It retains V2 cases 1–45 with synthetic town assignments and supplies 55 new cases for the remaining districts. The submitted V2 fixture and its evaluation results belong to the original edition. City names support filtering and field review. Map markers retain district-level precision. The [Uttar Pradesh municipal list](https://localbodies.up.nic.in/DLBGO/4936%2031-07-2024.pdf) and [state district profiles](https://www.nri.up.gov.in/article/en/district-profiles) provide geographic reference.
 
 These records establish Phase 00 direction. Pending verification and proposed details are explicitly identified.
@@ -153,3 +155,9 @@ The offline import command and browser each ship the UP column mapping so either
 Use explicit random-token demo identities and active jurisdiction assignments behind an opt-in officer API. Keep legacy callers on their existing contracts. Use an explicitly labelled synthetic city mapping, canonical blocker identities, the existing Risk Radar window and a configurable two-day acknowledgement policy. Treat the lowest eligible local office as the default recipient and persist the actual assignment and fallback. A contractor confirms the form while an officer controls operational decisions and brief approval. Ambiguous Telegram send outcomes require reconciliation to prevent duplicate external alerts. [Rationale, boundaries and verification](OFFICER_BACKEND.md)
 
 V2 assigns 49 projects to demo cities and preserves SYN-P0050 as a district-only member. Existing sourced city mappings take precedence. Category restrictions can give district officers exclusive ownership within a jurisdiction. At acknowledgement expiry a still-eligible incumbent retains responsibility if higher offices are vacant. A field reporter can correct a whole-rupee amount before filing. The audit continues to read register finance. [Routing matrix and verification](OFFICER_ACCEPTANCE.md)
+
+## Scoped investigations and audit reports
+
+The assistant uses a bounded local intent request and retrieves dated deterministic answers under the authenticated assignment. The server rechecks the event and assignments after inference. Report generation extends the existing frozen weekly brief with optional officer context and records case evidence relations. Existing snapshots continue to use their original format. Action-specific authority defaults to verification. The synthetic S11 policy allows an assigned officer to confirm a verification referral after acknowledgement. The live Telegram worker rejects a transport-mock runtime.
+
+Jurisdiction report choices use the existing scoped officer brief endpoints and assigned project geography. The weekly PDF format, source checks and human approval remain shared across the three levels.

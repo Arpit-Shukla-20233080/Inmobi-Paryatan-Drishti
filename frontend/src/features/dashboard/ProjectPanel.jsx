@@ -148,7 +148,7 @@ export default function ProjectPanel({selected,preferredMilestone,params,generat
           <TriageButton id={id} date={params.review_date}/>
           <Link to={contextLink("/projects/"+encodeURIComponent(id),nav)}>View project details</Link>
           <Link to={contextLink("/risks",nav)}>Open Risk Radar context</Link>
-          <Link to={assistantHref(nav,{...nav,preset:"explain",from:origin})}><Sparkles size={14}/> Open full AI Workbench</Link>
+          <Link to={assistantHref(nav,{...nav,preset:"explain",from:origin})}><Sparkles size={14}/> Open AI Assistant</Link>
         </nav></div>
       <div><h3>Milestone monitoring <small>· {project.milestone_count} in project</small></h3>
         {active?<><label className="milestone-choice">Selected milestone

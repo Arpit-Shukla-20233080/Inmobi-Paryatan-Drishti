@@ -46,7 +46,7 @@ export function AgentCommandQueue({date,district,onOpenCopilot}) {
       description="Review staged notices, briefs and verification tasks."
       action={<div className="filter-bar">
         <Button disabled={scanning} onClick={scan}><Wand2 size={14}/> {scanning?"Auditing portfolio…":"Run Autonomous AI Scan"}</Button>
-        {onOpenCopilot&&<Button onClick={onOpenCopilot}><Bot size={14}/> Open AI Copilot</Button>}
+        {onOpenCopilot&&<Button onClick={onOpenCopilot}><Bot size={14}/> Open AI Assistant</Button>}
       </div>}
     />
     {scanNote&&<InlineAlert>{scanNote}</InlineAlert>}
